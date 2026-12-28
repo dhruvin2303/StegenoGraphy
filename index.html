@@ -1,18 +1,22 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StegLab — Image Steganography Studio</title>
-  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233f6a58' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='M21 15l-5-5L5 21'/%3E%3C/svg%3E" />
+  <link rel="icon" type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233f6a58' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='M21 15l-5-5L5 21'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="styles.css" />
 </head>
+
 <body>
   <div class="app-shell">
     <header class="topbar">
       <div class="brand">
         <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round">
             <rect x="3" y="3" width="18" height="18" rx="3"></rect>
             <circle cx="8.5" cy="8.5" r="1.5"></circle>
             <path d="M21 15l-5-5L5 21"></path>
@@ -59,11 +63,8 @@
 
             <div id="payload-text-panel">
               <label for="secret-text" class="field-label">Secret Message</label>
-              <textarea
-                id="secret-text"
-                rows="5"
-                placeholder="Type or paste the confidential message you want to hide inside the cover image..."
-              ></textarea>
+              <textarea id="secret-text" rows="5"
+                placeholder="Type or paste the confidential message you want to hide inside the cover image..."></textarea>
               <div class="field-hint">
                 <span id="secret-text-stats" class="mono">0 chars · 0 B UTF-8</span>
               </div>
@@ -71,7 +72,8 @@
 
             <div id="payload-file-panel" class="hidden">
               <label class="field-label">Secret File</label>
-              <div id="secret-file-dropzone" class="dropzone dropzone-compact" tabindex="0" role="button" aria-label="Upload secret file">
+              <div id="secret-file-dropzone" class="dropzone dropzone-compact" tabindex="0" role="button"
+                aria-label="Upload secret file">
                 <input type="file" id="secret-file-input" hidden />
                 <p id="secret-file-label"><strong>Drop any file here</strong> or click to select</p>
                 <span id="secret-file-sublabel">Filename is stored inside the hidden packet</span>
@@ -103,12 +105,8 @@
                 Optional Password <span class="label-note">(AES-256-GCM + PBKDF2)</span>
               </label>
               <div class="input-with-btn">
-                <input
-                  type="password"
-                  id="encode-password"
-                  placeholder="Leave blank for plain steganography"
-                  autocomplete="new-password"
-                />
+                <input type="password" id="encode-password" placeholder="Leave blank for plain steganography"
+                  autocomplete="new-password" />
                 <button type="button" class="btn btn-ghost btn-sm toggle-pw" data-target="encode-password">Show</button>
               </div>
             </div>
@@ -144,7 +142,8 @@
             </div>
 
             <div id="transparency-notice" class="notice notice-warn hidden">
-              Transparent pixels were flattened onto a solid white background to prevent browser alpha premultiplication from altering hidden LSB bits.
+              Transparent pixels were flattened onto a solid white background to prevent browser alpha premultiplication
+              from altering hidden LSB bits.
             </div>
 
             <div class="capacity-box">
@@ -234,12 +233,8 @@
                 Password <span class="label-note">(required only if encrypted)</span>
               </label>
               <div class="input-with-btn">
-                <input
-                  type="password"
-                  id="decode-password"
-                  placeholder="Enter decryption password if prompted"
-                  autocomplete="current-password"
-                />
+                <input type="password" id="decode-password" placeholder="Enter decryption password if prompted"
+                  autocomplete="current-password" />
                 <button type="button" class="btn btn-ghost btn-sm toggle-pw" data-target="decode-password">Show</button>
               </div>
             </div>
@@ -259,7 +254,8 @@
             </div>
 
             <div id="decode-empty-state" class="empty-output">
-              <p>Upload an encoded PNG image and click <strong>Extract Hidden Payload</strong> to recover the hidden text or file.</p>
+              <p>Upload an encoded PNG image and click <strong>Extract Hidden Payload</strong> to recover the hidden
+                text or file.</p>
             </div>
 
             <div id="decode-text-result" class="hidden">
@@ -321,7 +317,9 @@
           </div>
 
           <div id="inspector-empty" class="empty-output">
-            <p>Encode an image on the <strong>Encode</strong> tab and click <strong>Inspect Bits</strong>, or click <strong>Load Image</strong> above to examine any image's bit planes.</p>
+            <p>Encode an image on the <strong>Encode</strong> tab and click <strong>Inspect Bits</strong>, or click
+              <strong>Load Image</strong> above to examine any image's bit planes.
+            </p>
           </div>
 
           <div id="inspector-views" class="compare-grid hidden">
@@ -343,13 +341,19 @@
       <div class="info-content">
         <p>
           Each pixel stores Red, Green, and Blue intensity values from <code>0</code> to <code>255</code> (8 bits each).
-          Changing the <strong>least significant bit (LSB)</strong> alters a color value by at most <code>±1</code> — far below what the human eye can perceive.
+          Changing the <strong>least significant bit (LSB)</strong> alters a color value by at most <code>±1</code> —
+          far below what the human eye can perceive.
         </p>
         <ul>
-          <li><strong>STG1 Packet Header (10 bytes):</strong> Magic bytes <code>STG1</code>, version, flags (encryption, text/file, bit depth), and 32-bit payload length are stored at 1 LSB/channel in pixels <code>0..26</code>.</li>
-          <li><strong>Payload Storage:</strong> Begins at pixel <code>27</code> using 1, 2, or 4 LSBs per RGB channel. Alpha is locked to <code>255</code> so PNG export stays lossless.</li>
-          <li><strong>Optional Encryption:</strong> Passwords derive a 256-bit key with <code>PBKDF2-SHA256</code> (100,000 iterations) and encrypt the payload using <code>AES-256-GCM</code> before embedding.</li>
-          <li><strong>Format Compatibility:</strong> The companion Python CLI (<code>stego_cli.py</code>) uses the exact same <code>STG1</code> packet layout.</li>
+          <li><strong>STG1 Packet Header (10 bytes):</strong> Magic bytes <code>STG1</code>, version, flags (encryption,
+            text/file, bit depth), and 32-bit payload length are stored at 1 LSB/channel in pixels <code>0..26</code>.
+          </li>
+          <li><strong>Payload Storage:</strong> Begins at pixel <code>27</code> using 1, 2, or 4 LSBs per RGB channel.
+            Alpha is locked to <code>255</code> so PNG export stays lossless.</li>
+          <li><strong>Optional Encryption:</strong> Passwords derive a 256-bit key with <code>PBKDF2-SHA256</code>
+            (100,000 iterations) and encrypt the payload using <code>AES-256-GCM</code> before embedding.</li>
+          <li><strong>Format Compatibility:</strong> The companion Python CLI (<code>stego_cli.py</code>) uses the exact
+            same <code>STG1</code> packet layout.</li>
         </ul>
       </div>
     </details>
@@ -360,4 +364,5 @@
   <script src="stego.js"></script>
   <script src="app.js"></script>
 </body>
+
 </html>
