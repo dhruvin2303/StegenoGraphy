@@ -6,33 +6,56 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>StegLab — Image Steganography Studio</title>
   <link rel="icon" type="image/svg+xml"
-    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233f6a58' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='M21 15l-5-5L5 21'/%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="styles.css" />
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233b82f6' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='M21 15l-5-5L5 21'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css?v=3" />
 </head>
 
 <body>
+  <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+
   <div class="app-shell">
-    <header class="topbar">
-      <div class="brand">
-        <div class="brand-mark" aria-hidden="true">
-          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
-            stroke-linecap="round" stroke-linejoin="round">
-            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
-            <circle cx="8.5" cy="8.5" r="1.5"></circle>
-            <path d="M21 15l-5-5L5 21"></path>
-            <rect x="13" y="5" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"></rect>
-          </svg>
+    <header class="hero">
+      <div class="hero-main">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2"
+              stroke-linecap="round" stroke-linejoin="round">
+              <rect x="3" y="3" width="18" height="18" rx="4"></rect>
+              <circle cx="8.5" cy="8.5" r="1.5"></circle>
+              <path d="M21 15l-5-5L5 21"></path>
+              <rect x="13" y="5.5" width="4.5" height="3.2" rx="0.8" fill="currentColor" stroke="none"></rect>
+            </svg>
+          </div>
+          <div class="brand-text">
+            <span class="brand-name">STEGLAB</span>
+            <span class="brand-domain">LSB Image Studio</span>
+          </div>
         </div>
-        <div>
-          <h1>StegLab</h1>
-          <p class="subtitle">LSB Image Steganography &amp; Bit-Plane Studio</p>
+
+        <h1 class="hero-title">Image Steganography</h1>
+        <div class="hero-rule" aria-hidden="true"></div>
+        <p class="subtitle">Hide a message in the pixels &mdash; LSB encoding</p>
+
+        <div class="header-badges">
+          <span class="pill">LSB encode/decode</span>
+          <span class="pill">PNG lossless</span>
+          <span class="pill">Password option</span>
         </div>
       </div>
-      <div class="header-badges">
-        <span class="pill pill-accent">STG1</span>
-        <span class="pill">AES-256-GCM</span>
-        <span class="pill">Client-side</span>
-      </div>
+
+      <aside class="hero-preview" aria-label="Before and after steganography illustration">
+        <div class="preview-card-label">BEFORE &rarr; AFTER</div>
+        <div class="preview-tiles">
+          <div class="preview-tile preview-tile-before">
+            <span class="preview-size-badge">Cover</span>
+          </div>
+          <div class="preview-tile preview-tile-after">
+            <span class="preview-size-badge">Stego PNG</span>
+          </div>
+        </div>
+        <p class="preview-card-caption">Nothing uploaded &mdash; runs on your device</p>
+      </aside>
     </header>
 
     <nav class="tabs" role="tablist" aria-label="Steganography tools">
@@ -358,6 +381,16 @@
       </div>
     </details>
   </div>
+
+  <footer class="status-footer">
+    <div class="status-footer-inner">
+      <div class="status-left">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span>100% in your browser &mdash; no upload, no signup</span>
+      </div>
+      <span class="status-right">AES-256-GCM &middot; FREE</span>
+    </div>
+  </footer>
 
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
