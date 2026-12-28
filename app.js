@@ -43,8 +43,42 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
-  // Tabs
+  // Mode Switcher (Image vs Text) & Sub-tabs
+  let lastImageTab = "encode";
+
+  function switchMode(mode) {
+    const isText = mode === "text";
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      const active = btn.dataset.mode === mode;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    const imageTabs = $("image-tabs");
+    if (imageTabs) imageTabs.classList.toggle("hidden", isText);
+
+    if (isText) {
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === "tab-text");
+      });
+    } else {
+      switchTab(lastImageTab);
+    }
+  }
+
   function switchTab(tabName) {
+    if (tabName === "text") {
+      switchMode("text");
+      return;
+    }
+    lastImageTab = tabName;
+    document.querySelectorAll(".mode-btn").forEach((btn) => {
+      const active = btn.dataset.mode === "image";
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-pressed", String(active));
+    });
+    const imageTabs = $("image-tabs");
+    if (imageTabs) imageTabs.classList.remove("hidden");
+
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       const active = btn.dataset.tab === tabName;
       btn.classList.toggle("active", active);
@@ -54,6 +88,10 @@
       panel.classList.toggle("active", panel.id === `tab-${tabName}`);
     });
   }
+
+  document.querySelectorAll(".mode-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchMode(btn.dataset.mode));
+  });
 
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
@@ -619,6 +657,237 @@
     return str.replace(/[&<>"']/g, (ch) => (
       { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
     ));
+  }
+
+  // =========================================================================
+  // Text Steganography (Zero-Width Unicode TSG1 & Emoji ESG1)
+  // =========================================================================
+  const TextEngine = globalThis.TextStegEngine;
+  let textMethod = "zw"; // "zw" | "emoji"
+  let lastStegoText = "";
+  let revealHiddenDots = false;
+
+  function applyTextMethodUI() {
+    const isEmoji = textMethod === "emoji";
+    $("txt-secret-mode-note").textContent = isEmoji
+      ? "(converted into different emojis)"
+      : "(hidden in a fresh random 15-word message)";
+    $("txt-secret").placeholder = isEmoji
+      ? "Type any text to convert into a stream of different emojis..."
+      : "Type your secret message — it will be hidden inside a brand-new random 15-word sentence every time...";
+    $("btn-txt-encode").textContent = isEmoji ? "Convert Text to Emojis" : "Hide in Random 15-Word Message";
+    $("btn-txt-reveal").classList.toggle("hidden", isEmoji);
+    $("txt-encode-result").classList.add("hidden");
+    $("txt-encode-error").classList.add("hidden");
+    lastStegoText = "";
+    revealHiddenDots = false;
+    updateTextEncodeUI();
+  }
+
+  function updateTextEncodeUI() {
+    const secret = $("txt-secret").value;
+    const secretBytes = textEncoder.encode(secret).length;
+    $("txt-secret-stats").textContent = `${secret.length} chars · ${formatBytes(secretBytes)} UTF-8`;
+    $("btn-txt-encode").disabled = secret.length === 0;
+  }
+
+  function renderTextStegoOutput() {
+    if (!lastStegoText) return;
+    $("txt-stego-output").value =
+      textMethod === "zw" && revealHiddenDots
+        ? TextEngine.visualizeHidden(lastStegoText)
+        : lastStegoText;
+    $("btn-txt-reveal").textContent = revealHiddenDots ? "Hide Dots" : "Reveal Dots";
+  }
+
+  function updateTextDecodeInspector() {
+    const raw = $("txt-decode-input").value;
+    $("btn-txt-decode").disabled = raw.length === 0;
+    const infoBox = $("txt-decode-header");
+    if (!raw) {
+      infoBox.classList.add("hidden");
+      return;
+    }
+    try {
+      const info = TextEngine.inspectText(raw);
+      if (info.hasPayload && info.header) {
+        if (info.method === "emoji") {
+          infoBox.textContent =
+            `Detected ESG1 Emoji v${info.header.version} · ` +
+            `${info.header.isEncrypted ? "AES-256-GCM Encrypted" : "Unencrypted"} · ` +
+            `${formatBytes(info.header.payloadLength)} · ` +
+            `${info.emojiCount} emojis`;
+        } else {
+          infoBox.textContent =
+            `Detected TSG1 v${info.header.version} · ` +
+            `${info.header.isEncrypted ? "AES-256-GCM Encrypted" : "Unencrypted"} · ` +
+            `${formatBytes(info.header.payloadLength)} · ` +
+            `${info.hiddenCharCount} invisible chars`;
+        }
+        infoBox.classList.remove("hidden");
+      } else if (info.hiddenCharCount > 0) {
+        infoBox.textContent = `${info.hiddenCharCount} zero-width chars found (no valid TSG1 header yet)`;
+        infoBox.classList.remove("hidden");
+      } else {
+        infoBox.classList.add("hidden");
+      }
+    } catch (err) {
+      infoBox.textContent = err.message;
+      infoBox.classList.remove("hidden");
+    }
+  }
+
+  if (TextEngine && $("btn-txt-encode")) {
+    document.querySelectorAll("[data-text-method]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        textMethod = btn.dataset.textMethod;
+        document.querySelectorAll("[data-text-method]").forEach((b) =>
+          b.classList.toggle("active", b === btn)
+        );
+        applyTextMethodUI();
+      });
+    });
+
+    $("txt-secret").addEventListener("input", updateTextEncodeUI);
+
+    $("btn-txt-sample").addEventListener("click", () => {
+      $("txt-secret").value = "Meet me at 6 PM — secret code 4829!";
+      showToast(
+        textMethod === "emoji"
+          ? "Sample secret loaded for emoji encoding"
+          : "Sample secret loaded — click Encode for a random 15-word message"
+      );
+      updateTextEncodeUI();
+    });
+
+    $("btn-txt-encode").addEventListener("click", async () => {
+      const errBox = $("txt-encode-error");
+      errBox.classList.add("hidden");
+      const btn = $("btn-txt-encode");
+      btn.disabled = true;
+      const origLabel = btn.textContent;
+      btn.textContent = textMethod === "emoji" ? "Converting..." : "Generating...";
+
+      try {
+        if (textMethod === "emoji") {
+          const res = await TextEngine.encodeToEmojis(
+            $("txt-secret").value,
+            $("txt-encode-password").value
+          );
+          lastStegoText = res.emojiText;
+          revealHiddenDots = false;
+          renderTextStegoOutput();
+          $("txt-output-stats").textContent =
+            `${res.emojiCount} emojis generated · ${formatBytes(res.payloadLength)} payload · ` +
+            `${res.isEncrypted ? "AES-256-GCM" : "Unencrypted"}`;
+          $("txt-encode-result").classList.remove("hidden");
+          showToast("Text converted into emojis!");
+        } else {
+          const res = await TextEngine.encodeInRandomText(
+            $("txt-secret").value,
+            $("txt-encode-password").value
+          );
+          lastStegoText = res.stegoText;
+          revealHiddenDots = false;
+          renderTextStegoOutput();
+          $("txt-output-stats").textContent =
+            `${res.wordCount} random words · Hidden: ${res.hiddenCharCount} invisible chars · ` +
+            `${res.isEncrypted ? "AES-256-GCM" : "Unencrypted"}`;
+          $("txt-encode-result").classList.remove("hidden");
+          showToast("Hidden inside a fresh random 15-word message!");
+        }
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.textContent = origLabel;
+        updateTextEncodeUI();
+      }
+    });
+
+    $("btn-txt-reveal").addEventListener("click", () => {
+      revealHiddenDots = !revealHiddenDots;
+      renderTextStegoOutput();
+    });
+
+    $("btn-txt-copy").addEventListener("click", async () => {
+      if (!lastStegoText) return;
+      try {
+        await navigator.clipboard.writeText(lastStegoText);
+        showToast(
+          textMethod === "emoji"
+            ? "Emoji message copied!"
+            : "Stego text copied (invisible characters preserved)"
+        );
+      } catch {
+        revealHiddenDots = false;
+        renderTextStegoOutput();
+        $("txt-stego-output").select();
+        showToast("Selected output — press Ctrl/Cmd+C to copy");
+      }
+    });
+
+    $("btn-txt-send-decode").addEventListener("click", () => {
+      if (!lastStegoText) return;
+      $("txt-decode-input").value = lastStegoText;
+      $("txt-decode-error").classList.add("hidden");
+      $("txt-decode-output-wrap").classList.add("hidden");
+      $("btn-txt-copy-secret").classList.add("hidden");
+      $("txt-decode-empty").classList.remove("hidden");
+      updateTextDecodeInspector();
+      showToast("Loaded encoded output into Decode panel");
+    });
+
+    $("txt-decode-input").addEventListener("input", updateTextDecodeInspector);
+
+    $("btn-txt-decode").addEventListener("click", async () => {
+      const errBox = $("txt-decode-error");
+      errBox.classList.add("hidden");
+      const btn = $("btn-txt-decode");
+      btn.disabled = true;
+      const origLabel = btn.textContent;
+      btn.textContent = "Extracting...";
+
+      try {
+        const res = await TextEngine.decodeText(
+          $("txt-decode-input").value,
+          $("txt-decode-password").value
+        );
+        $("txt-decode-empty").classList.add("hidden");
+        $("txt-decode-output-wrap").classList.remove("hidden");
+        $("btn-txt-copy-secret").classList.remove("hidden");
+        $("txt-decoded-secret").value = res.secretText;
+        const byteCount = textEncoder.encode(res.secretText).length;
+        const modeLabel = res.method === "emoji"
+          ? `ESG1 Emoji · ${res.emojiCount} emojis`
+          : `TSG1 Invisible · ${res.hiddenCharCount} invisible chars`;
+        $("txt-decoded-meta").textContent =
+          `${res.secretText.length} chars · ${formatBytes(byteCount)} · ` +
+          `${res.header.isEncrypted ? "AES-256-GCM" : "Unencrypted"} · ${modeLabel}`;
+        showToast("Hidden message extracted!");
+      } catch (err) {
+        errBox.textContent = err.message;
+        errBox.classList.remove("hidden");
+      } finally {
+        btn.textContent = origLabel;
+        btn.disabled = $("txt-decode-input").value.length === 0;
+      }
+    });
+
+    $("btn-txt-copy-secret").addEventListener("click", async () => {
+      const val = $("txt-decoded-secret").value;
+      if (!val) return;
+      try {
+        await navigator.clipboard.writeText(val);
+        showToast("Copied secret message to clipboard");
+      } catch {
+        $("txt-decoded-secret").select();
+        showToast("Selected text — press Ctrl/Cmd+C to copy");
+      }
+    });
+
+    applyTextMethodUI();
+    updateTextDecodeInspector();
   }
 
   updateCapacityUI();
