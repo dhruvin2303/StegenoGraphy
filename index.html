@@ -4,15 +4,18 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>StegLab — Image Steganography Studio</title>
+  <title>StegLab — Image &amp; Text Steganography</title>
   <link rel="icon" type="image/svg+xml" href="logo.svg?v=1" />
   <link rel="apple-touch-icon" href="logo.svg?v=1" />
-  <link rel="stylesheet" href="styles.css?v=6" />
+  <link rel="stylesheet" href="styles.css?v=12" />
 </head>
 
 <body>
+  <div class="bg-grid" aria-hidden="true"></div>
+  <canvas id="bg-canvas" class="bg-canvas" aria-hidden="true"></canvas>
   <div class="bg-orb bg-orb-1" aria-hidden="true"></div>
   <div class="bg-orb bg-orb-2" aria-hidden="true"></div>
+  <div class="bg-orb bg-orb-3" aria-hidden="true"></div>
 
   <div class="app-shell">
     <header class="hero">
@@ -23,11 +26,11 @@
           </div>
           <div class="brand-text">
             <span class="brand-name">STEGLAB</span>
-            <span class="brand-domain">LSB Image Studio</span>
+            <span class="brand-domain">Steganography Lab</span>
           </div>
         </div>
 
-        <h1 class="hero-title">Image Steganography</h1>
+        <h1 class="hero-title">Image &amp; Text Steganography</h1>
         <div class="hero-rule" aria-hidden="true"></div>
         <p class="subtitle">Hide a message in the pixels &mdash; LSB encoding</p>
 
@@ -414,7 +417,7 @@
 
             <div class="action-row">
               <button type="button" id="btn-txt-encode" class="btn btn-primary" disabled>
-                Hide in Random 15-Word Message
+                Convert Into Emojis
               </button>
             </div>
             <div id="txt-encode-error" class="notice notice-error hidden"></div>
@@ -484,31 +487,107 @@
       </section>
     </main>
 
-    <details class="card info-drawer">
-      <summary>How Image &amp; Text Steganography Work</summary>
-      <div class="info-content">
+    <section class="learn-section" aria-label="About Steganography">
+      <div class="card learn-intro">
+        <div class="learn-eyebrow">ABOUT STEGANOGRAPHY</div>
+        <h2>What is Steganography?</h2>
         <p>
-          <strong>Image Steganography (LSB):</strong> Each pixel stores Red, Green, and Blue intensity values from
-          <code>0</code> to <code>255</code> (8 bits each). Changing the <strong>least significant bit (LSB)</strong>
-          alters a color value by at most <code>±1</code> — far below what the human eye can perceive.
+          <strong>Steganography</strong> is the art and science of hiding a secret message inside an ordinary,
+          harmless-looking file or text so others do not even suspect a secret exists. Unlike encryption alone (which
+          scrambles a message into unreadable code that still looks suspicious), steganography conceals the very
+          <em>existence</em> of the hidden data — and in <strong>StegLab</strong>, you can combine both using optional
+          <code>AES-256-GCM</code> password encryption.
         </p>
-        <ul>
-          <li><strong>STG1 Packet Header (10 bytes):</strong> Magic bytes <code>STG1</code>, version, flags (encryption,
-            text/file, bit depth), and 32-bit payload length are stored at 1 LSB/channel in pixels <code>0..26</code>.
-          </li>
-          <li><strong>Payload Storage:</strong> Begins at pixel <code>27</code> using 1, 2, or 4 LSBs per RGB channel.
-            Alpha is locked to <code>255</code> so PNG export stays lossless.</li>
-          <li><strong>Text Steganography (Zero-Width Unicode):</strong> Hides a <code>TSG1</code> packet inside normal
-            text using 4 invisible characters (<code>U+200B</code>, <code>U+200C</code>, <code>U+200D</code>,
-            <code>U+2060</code>) carrying 2 bits each. The visible text looks identical and survives copy/paste in most
-            apps.</li>
-          <li><strong>Optional Encryption:</strong> Both image and text modes derive a 256-bit key with
-            <code>PBKDF2-SHA256</code> (100,000 iterations) and encrypt with <code>AES-256-GCM</code>.</li>
-          <li><strong>Format Compatibility:</strong> The companion Python CLI (<code>stego_cli.py</code>) uses the exact
-            same <code>STG1</code> image packet layout.</li>
-        </ul>
+        <div class="learn-tags">
+          <span class="pill">Concealment + Encryption</span>
+          <span class="pill">Runs 100% in browser</span>
+          <span class="pill">Compatible with stego_cli.py</span>
+        </div>
       </div>
-    </details>
+
+      <div class="grid-two learn-grid">
+        <details class="card learn-accordion">
+          <summary class="learn-summary">
+            <div class="learn-summary-left">
+              <div class="learn-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+                  <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                  <path d="M21 15l-5-5L5 21"></path>
+                </svg>
+              </div>
+              <div>
+                <span class="learn-eyebrow">IMAGE MODE</span>
+                <h3>Image Steganography (LSB)</h3>
+              </div>
+            </div>
+            <svg class="learn-chevron" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6"></path>
+            </svg>
+          </summary>
+          <div class="learn-body">
+            <p>
+              Every pixel stores Red, Green, and Blue intensity values from <code>0</code> to <code>255</code> (8 bits
+              each). Modifying the <strong>least significant bit (LSB)</strong> shifts a color by only <code>±1</code> —
+              imperceptible to the human eye.
+            </p>
+            <ul class="learn-list">
+              <li><strong>STG1 Header (10 bytes):</strong> Stores magic bytes, version, flags, and payload length at 1
+                LSB/channel in pixels <code>0..26</code>.</li>
+              <li><strong>Flexible Capacity:</strong> Choose <strong>1-bit</strong> (maximum stealth),
+                <strong>2-bit</strong> (balanced), or <strong>4-bit</strong> (maximum space) for text or files.</li>
+              <li><strong>Lossless PNG Output:</strong> Always saves as PNG so compression never corrupts hidden bits
+                (avoid re-saving as JPEG).</li>
+              <li><strong>Bit-Plane Inspector:</strong> Visualize individual bit planes and amplified pixel differences
+                between original and stego images.</li>
+            </ul>
+          </div>
+        </details>
+
+        <details class="card learn-accordion">
+          <summary class="learn-summary">
+            <div class="learn-summary-left">
+              <div class="learn-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2"
+                  stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M4 7V5h16v2"></path>
+                  <path d="M12 5v14"></path>
+                  <path d="M8 19h8"></path>
+                </svg>
+              </div>
+              <div>
+                <span class="learn-eyebrow">TEXT MODE</span>
+                <h3>Text Steganography (Emojis &amp; Zero-Width)</h3>
+              </div>
+            </div>
+            <svg class="learn-chevron" viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor"
+              stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M6 9l6 6 6-6"></path>
+            </svg>
+          </summary>
+          <div class="learn-body">
+            <p>
+              Hide confidential text directly inside copy-pasteable messages using <strong>zero-width Unicode
+                characters</strong> (<code>U+200B</code>, <code>U+200C</code>, <code>U+200D</code>, <code>U+2060</code>)
+              that are invisible to readers while carrying 2 bits per character.
+            </p>
+            <ul class="learn-list">
+              <li><strong>Emoji Mode:</strong> Generates a fresh line of <strong>50 strictly unique emojis</strong> on
+                every encode and embeds your <code>TSG1</code> payload invisibly inside it.</li>
+              <li><strong>Random Words Mode:</strong> Builds a brand-new, natural-sounding <strong>15-word
+                  sentence</strong> every time with your secret hidden inside.</li>
+              <li><strong>Auto-Detect Decode:</strong> Paste any encoded emoji line or 15-word message — StegLab
+                automatically detects and extracts the secret (<code>TSG1</code>, <code>ESG2</code>, <code>ESG1</code>).
+              </li>
+              <li><strong>Password Protection:</strong> Optional <code>PBKDF2-SHA256</code> (100,000 iterations) +
+                <code>AES-256-GCM</code> keeps messages safe even if inspected.</li>
+            </ul>
+          </div>
+        </details>
+      </div>
+    </section>
   </div>
 
   <footer class="status-footer">
@@ -525,7 +604,8 @@
 
   <script src="stego.js"></script>
   <script src="text_stego.js?v=5"></script>
-  <script src="app.js?v=8"></script>
+  <script src="app.js?v=12"></script>
+  <script src="bg_fx.js?v=1"></script>
 </body>
 
 </html>

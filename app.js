@@ -43,6 +43,57 @@
     toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
   }
 
+  // Reliable clipboard helper (works on HTTPS, localhost, and file:// URLs)
+  async function copyToClipboard(text, btn, successMsg) {
+    if (!text) return false;
+    let copied = false;
+
+    if (navigator.clipboard && window.isSecureContext) {
+      try {
+        await navigator.clipboard.writeText(text);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+
+    if (!copied) {
+      const ta = document.createElement("textarea");
+      ta.value = text;
+      ta.setAttribute("readonly", "");
+      ta.style.position = "fixed";
+      ta.style.top = "-9999px";
+      ta.style.left = "-9999px";
+      ta.style.opacity = "0";
+      document.body.appendChild(ta);
+      ta.focus();
+      ta.select();
+      ta.setSelectionRange(0, text.length);
+      try {
+        copied = document.execCommand("copy");
+      } catch {
+        copied = false;
+      }
+      document.body.removeChild(ta);
+    }
+
+    if (copied) {
+      if (btn) {
+        const orig = btn.dataset.origLabel || btn.textContent;
+        btn.dataset.origLabel = orig;
+        btn.textContent = "Copied!";
+        clearTimeout(btn._copyTimer);
+        btn._copyTimer = setTimeout(() => {
+          btn.textContent = orig;
+        }, 1800);
+      }
+      showToast(successMsg);
+    } else {
+      showToast("Copy blocked by browser — press Ctrl/Cmd+C");
+    }
+    return copied;
+  }
+
   // Mode Switcher (Image vs Text) & Sub-tabs
   let lastImageTab = "encode";
 
@@ -567,16 +618,10 @@
     }
   });
 
-  $("btn-copy-secret").addEventListener("click", async () => {
+  $("btn-copy-secret").addEventListener("click", () => {
     const val = $("decoded-text").value;
     if (!val) return;
-    try {
-      await navigator.clipboard.writeText(val);
-      showToast("Copied extracted text to clipboard");
-    } catch {
-      $("decoded-text").select();
-      showToast("Selected text — press Ctrl/Cmd+C to copy");
-    }
+    copyToClipboard(val, $("btn-copy-secret"), "Secret message copied to clipboard!");
   });
 
   $("btn-download-extracted").addEventListener("click", () => {
@@ -675,7 +720,7 @@
     $("txt-secret").placeholder = isEmoji
       ? "Type any secret message — it will become a fresh line of 50 different emojis every time..."
       : "Type your secret message — it will be hidden inside a brand-new random 15-word sentence every time...";
-    $("btn-txt-encode").textContent = isEmoji ? "Convert to 50 Different Emojis" : "Hide in Random 15-Word Message";
+    $("btn-txt-encode").textContent = isEmoji ? "Convert Into Emojis" : "Convert Into Random Words";
     $("btn-txt-reveal").classList.toggle("hidden", isEmoji);
     $("txt-encode-result").classList.add("hidden");
     $("txt-encode-error").classList.add("hidden");
@@ -815,21 +860,15 @@
       renderTextStegoOutput();
     });
 
-    $("btn-txt-copy").addEventListener("click", async () => {
+    $("btn-txt-copy").addEventListener("click", () => {
       if (!lastStegoText) return;
-      try {
-        await navigator.clipboard.writeText(lastStegoText);
-        showToast(
-          textMethod === "emoji"
-            ? "Emoji message copied!"
-            : "Stego text copied (invisible characters preserved)"
-        );
-      } catch {
-        revealHiddenDots = false;
-        renderTextStegoOutput();
-        $("txt-stego-output").select();
-        showToast("Selected output — press Ctrl/Cmd+C to copy");
-      }
+      copyToClipboard(
+        lastStegoText,
+        $("btn-txt-copy"),
+        textMethod === "emoji"
+          ? "50-emoji message copied (hidden secret included)!"
+          : "15-word message copied (hidden secret included)!"
+      );
     });
 
     $("btn-txt-send-decode").addEventListener("click", () => {
@@ -879,16 +918,10 @@
       }
     });
 
-    $("btn-txt-copy-secret").addEventListener("click", async () => {
+    $("btn-txt-copy-secret").addEventListener("click", () => {
       const val = $("txt-decoded-secret").value;
       if (!val) return;
-      try {
-        await navigator.clipboard.writeText(val);
-        showToast("Copied secret message to clipboard");
-      } catch {
-        $("txt-decoded-secret").select();
-        showToast("Selected text — press Ctrl/Cmd+C to copy");
-      }
+      copyToClipboard(val, $("btn-txt-copy-secret"), "Secret message copied to clipboard!");
     });
 
     applyTextMethodUI();
