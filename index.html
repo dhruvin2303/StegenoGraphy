@@ -396,7 +396,8 @@
             </div>
 
             <div id="txt-secret-wrap" class="form-group-tight">
-              <label for="txt-secret" class="field-label">Secret Message <span class="label-note" id="txt-secret-mode-note">(hidden in a fresh random 15-word message)</span></label>
+              <label for="txt-secret" class="field-label">Secret Message <span class="label-note"
+                  id="txt-secret-mode-note">(hidden in a fresh random 15-word message)</span></label>
               <textarea id="txt-secret" rows="4"
                 placeholder="Type your secret message — it will be hidden inside a brand-new random 15-word sentence every time..."></textarea>
               <div class="field-hint">
@@ -409,9 +410,10 @@
                 Optional Password <span class="label-note">(AES-256-GCM + PBKDF2)</span>
               </label>
               <div class="input-with-btn">
-                <input type="password" id="txt-encode-password" placeholder="Leave blank for unencrypted zero-width encoding"
-                  autocomplete="new-password" />
-                <button type="button" class="btn btn-ghost btn-sm toggle-pw" data-target="txt-encode-password">Show</button>
+                <input type="password" id="txt-encode-password"
+                  placeholder="Leave blank for unencrypted zero-width encoding" autocomplete="new-password" />
+                <button type="button" class="btn btn-ghost btn-sm toggle-pw"
+                  data-target="txt-encode-password">Show</button>
               </div>
             </div>
 
@@ -460,7 +462,8 @@
               <div class="input-with-btn">
                 <input type="password" id="txt-decode-password" placeholder="Enter decryption password if prompted"
                   autocomplete="current-password" />
-                <button type="button" class="btn btn-ghost btn-sm toggle-pw" data-target="txt-decode-password">Show</button>
+                <button type="button" class="btn btn-ghost btn-sm toggle-pw"
+                  data-target="txt-decode-password">Show</button>
               </div>
             </div>
 
@@ -537,7 +540,8 @@
               <li><strong>STG1 Header (10 bytes):</strong> Stores magic bytes, version, flags, and payload length at 1
                 LSB/channel in pixels <code>0..26</code>.</li>
               <li><strong>Flexible Capacity:</strong> Choose <strong>1-bit</strong> (maximum stealth),
-                <strong>2-bit</strong> (balanced), or <strong>4-bit</strong> (maximum space) for text or files.</li>
+                <strong>2-bit</strong> (balanced), or <strong>4-bit</strong> (maximum space) for text or files.
+              </li>
               <li><strong>Lossless PNG Output:</strong> Always saves as PNG so compression never corrupts hidden bits
                 (avoid re-saving as JPEG).</li>
               <li><strong>Bit-Plane Inspector:</strong> Visualize individual bit planes and amplified pixel differences
@@ -582,7 +586,8 @@
                 automatically detects and extracts the secret (<code>TSG1</code>, <code>ESG2</code>, <code>ESG1</code>).
               </li>
               <li><strong>Password Protection:</strong> Optional <code>PBKDF2-SHA256</code> (100,000 iterations) +
-                <code>AES-256-GCM</code> keeps messages safe even if inspected.</li>
+                <code>AES-256-GCM</code> keeps messages safe even if inspected.
+              </li>
             </ul>
           </div>
         </details>
