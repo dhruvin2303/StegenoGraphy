@@ -18,9 +18,12 @@
  */
 (() => {
   const MAGIC_ZW = new Uint8Array([0x54, 0x53, 0x47, 0x31]); // "TSG1"
-  const MAGIC_EMOJI = new Uint8Array([0x45, 0x53, 0x47, 0x31]); // "ESG1"
+  const MAGIC_EMOJI_V1 = new Uint8Array([0x45, 0x53, 0x47, 0x31]); // "ESG1" (legacy 16-emoji)
+  const MAGIC_EMOJI_V2 = new Uint8Array([0x45, 0x53, 0x47, 0x32]); // "ESG2" (256-emoji salted)
   const VERSION = 0x01;
+  const VERSION_V2 = 0x02;
   const HEADER_BYTES = 10;
+  const HEADER_BYTES_V2 = 8; // 4 magic + 1 version + 1 flags + 2 uint16be length
   const FLAG_ENCRYPTED = 0x01;
 
   const SALT_BYTES = 16;
@@ -39,14 +42,35 @@
   ]);
   const ZW_REGEX = /[\u200B\u200C\u200D\u2060]/g;
 
-  // 4-bit lookup table using 16 distinct single-code-point emojis (no ZWJ/VS16)
-  const EMOJI_ALPHABET = [
+  // Legacy 16-emoji palette (kept for backward-compatible ESG1 decoding)
+  const EMOJI_ALPHABET_V1 = [
     "😀", "😎", "🚀", "🌟",
     "🔥", "💎", "🎯", "🌈",
     "⚡", "🍀", "🎵", "🌙",
     "🦋", "🍕", "🎮", "🔮",
   ];
-  const EMOJI_TO_NIBBLE = new Map(EMOJI_ALPHABET.map((e, i) => [e, i]));
+  const EMOJI_TO_NIBBLE_V1 = new Map(EMOJI_ALPHABET_V1.map((e, i) => [e, i]));
+
+  // 256 unique, single-code-point emojis (Emoji <= 11.0) extracted from Python `emoji==2.16.0`
+  const EMOJI_ALPHABET_256 = [
+    "🌀", "🌂", "🌅", "🌈", "🌋", "🌎", "🌐", "🌓", "🌖", "🌙", "🌜", "🌞", "🌭", "🌰", "🌳", "🌷",
+    "🌹", "🌼", "🌿", "🍂", "🍅", "🍇", "🍊", "🍍", "🍐", "🍓", "🍕", "🍘", "🍛", "🍞", "🍡", "🍣",
+    "🍧", "🍪", "🍭", "🍰", "🍲", "🍶", "🍹", "🍾", "🎁", "🎃", "🎇", "🎊", "🎍", "🎐", "🎓", "🎡",
+    "🎤", "🎧", "🎫", "🎮", "🎰", "🎴", "🎷", "🎺", "🎽", "🎿", "🏂", "🏇", "🏏", "🏒", "🏠", "🏣",
+    "🏦", "🏩", "🏭", "🏯", "🏸", "🐀", "🐃", "🐆", "🐈", "🐋", "🐎", "🐑", "🐔", "🐖", "🐚", "🐝",
+    "🐠", "🐣", "🐧", "🐫", "🐮", "🐱", "🐴", "🐷", "🐹", "🐼", "👀", "👄", "👉", "👋", "👏", "👓",
+    "👖", "👛", "👝", "👣", "👮", "👺", "👾", "💅", "💌", "💒", "💕", "💘", "💚", "💝", "💢", "💦",
+    "💪", "💬", "💯", "💲", "💵", "💸", "💺", "💾", "📃", "📆", "📉", "📋", "📎", "📑", "📔", "📗",
+    "📚", "📜", "📟", "📢", "📥", "📨", "📪", "📭", "📰", "📴", "📷", "📹", "📼", "🔁", "🔄", "🔇",
+    "🔉", "🔌", "🔏", "🔒", "🔕", "🔗", "🔢", "🔧", "🔬", "🔯", "🔱", "🔼", "🕍", "🗻", "🗾", "😀",
+    "😃", "😆", "😉", "😌", "😎", "😑", "😕", "😟", "😣", "😥", "😨", "😬", "😯", "😲", "😶", "😸",
+    "😻", "😿", "🙂", "🙉", "🙌", "🚁", "🚄", "🚇", "🚊", "🚌", "🚑", "🚔", "🚗", "🚚", "🚜", "🚟",
+    "🚢", "🚦", "🚩", "🚫", "🚱", "🚷", "🛄", "🛒", "🛬", "🛶", "🛹", "🤒", "🤕", "🤗", "🤚", "🤝",
+    "🤡", "🤧", "🤩", "🤭", "🥀", "🥃", "🥈", "🥋", "🥎", "🥑", "🥔", "🥗", "🥚", "🥜", "🥟", "🥢",
+    "🥦", "🥩", "🥫", "🥯", "🥴", "🥺", "🥾", "🦀", "🦃", "🦆", "🦉", "🦌", "🦎", "🦒", "🦖", "🦙",
+    "🦜", "🦞", "🦢", "🦶", "🧁", "🧡", "🧣", "🧦", "🧩", "🧬", "🧯", "🧱", "🧴", "🧷", "🧺", "🧽",
+  ];
+  const EMOJI_TO_BYTE_V2 = new Map(EMOJI_ALPHABET_256.map((e, i) => [e, i]));
 
   const textEncoder = new TextEncoder();
   const textDecoder = new TextDecoder("utf-8", { fatal: true });
@@ -136,32 +160,71 @@
     return { version, isEncrypted, payloadLength };
   }
 
-  function bytesToEmojis(bytes) {
-    let out = "";
-    for (let i = 0; i < bytes.length; i++) {
-      const b = bytes[i];
-      out += EMOJI_ALPHABET[(b >> 4) & 0x0f];
-      out += EMOJI_ALPHABET[b & 0x0f];
+  function whitenMask(salt, idx) {
+    return (salt * 131 + idx * 73 + 0x5a) & 0xff;
+  }
+
+  function bytesToEmojisV2(innerPacket) {
+    const salt = crypto.getRandomValues(new Uint8Array(1))[0];
+    let out = EMOJI_ALPHABET_256[salt];
+    for (let i = 0; i < innerPacket.length; i++) {
+      out += EMOJI_ALPHABET_256[innerPacket[i] ^ whitenMask(salt, i)];
     }
     return out;
   }
 
-  function extractEmojiTokens(text) {
+  function extractEmojiV2Bytes(text) {
+    const bytes = [];
+    for (const ch of text) {
+      if (EMOJI_TO_BYTE_V2.has(ch)) {
+        bytes.push(EMOJI_TO_BYTE_V2.get(ch));
+      }
+    }
+    return new Uint8Array(bytes);
+  }
+
+  function unmaskEmojiV2(rawBytes) {
+    if (rawBytes.length < 1 + HEADER_BYTES_V2) return null;
+    const salt = rawBytes[0];
+    const unmasked = new Uint8Array(rawBytes.length - 1);
+    for (let i = 0; i < unmasked.length; i++) {
+      unmasked[i] = rawBytes[i + 1] ^ whitenMask(salt, i);
+    }
+    return unmasked;
+  }
+
+  function parseHeaderV2(bytes) {
+    if (!bytes || bytes.length < HEADER_BYTES_V2) return null;
+    for (let i = 0; i < 4; i++) {
+      if (bytes[i] !== MAGIC_EMOJI_V2[i]) return null;
+    }
+    const version = bytes[4];
+    if (version !== VERSION_V2) {
+      throw new Error(`Unsupported ESG2 version: ${version}.`);
+    }
+    const flags = bytes[5];
+    const isEncrypted = (flags & FLAG_ENCRYPTED) !== 0;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    const payloadLength = view.getUint16(6, false);
+    return { version, isEncrypted, payloadLength };
+  }
+
+  function extractEmojiV1Tokens(text) {
     const tokens = [];
     for (const ch of text) {
-      if (EMOJI_TO_NIBBLE.has(ch)) {
+      if (EMOJI_TO_NIBBLE_V1.has(ch)) {
         tokens.push(ch);
       }
     }
     return tokens;
   }
 
-  function emojisToBytes(tokens) {
+  function emojisV1ToBytes(tokens) {
     const byteCount = Math.floor(tokens.length / 2);
     const out = new Uint8Array(byteCount);
     for (let i = 0; i < byteCount; i++) {
-      const hi = EMOJI_TO_NIBBLE.get(tokens[i * 2]);
-      const lo = EMOJI_TO_NIBBLE.get(tokens[i * 2 + 1]);
+      const hi = EMOJI_TO_NIBBLE_V1.get(tokens[i * 2]);
+      const lo = EMOJI_TO_NIBBLE_V1.get(tokens[i * 2 + 1]);
       out[i] = (hi << 4) | lo;
     }
     return out;
@@ -221,10 +284,31 @@
 
   function inspectText(stegoText) {
     const input = stegoText || "";
-    const emojiTokens = extractEmojiTokens(input);
+
+    // 1. Check ESG2 (256-emoji salted)
+    const rawV2 = extractEmojiV2Bytes(input);
+    const unmaskedV2 = unmaskEmojiV2(rawV2);
+    if (unmaskedV2) {
+      const h2 = parseHeaderV2(unmaskedV2);
+      if (h2) {
+        return {
+          hasPayload: true,
+          method: "emoji",
+          header: h2,
+          emojiCount: rawV2.length,
+          hiddenCharCount: 0,
+          visibleLength: Array.from(input).length,
+          totalLength: input.length,
+          visibleText: input,
+        };
+      }
+    }
+
+    // 2. Check legacy ESG1 (16-emoji)
+    const emojiTokens = extractEmojiV1Tokens(input);
     if (emojiTokens.length >= HEADER_BYTES * 2) {
-      const emojiHeaderBytes = emojisToBytes(emojiTokens.slice(0, HEADER_BYTES * 2));
-      const emojiHeader = parseHeader(emojiHeaderBytes, MAGIC_EMOJI, "ESG1");
+      const emojiHeaderBytes = emojisV1ToBytes(emojiTokens.slice(0, HEADER_BYTES * 2));
+      const emojiHeader = parseHeader(emojiHeaderBytes, MAGIC_EMOJI_V1, "ESG1");
       if (emojiHeader) {
         return {
           hasPayload: true,
@@ -239,6 +323,7 @@
       }
     }
 
+    // 3. Check TSG1 (Zero-width Unicode)
     const zw = extractZeroWidthChars(input);
     const visibleText = stripHiddenChars(input);
     if (zw.length >= HEADER_BYTES * 4) {
@@ -249,7 +334,7 @@
           hasPayload: true,
           method: "zw",
           header,
-          emojiCount: emojiTokens.length,
+          emojiCount: rawV2.length,
           hiddenCharCount: zw.length,
           visibleLength: visibleText.length,
           totalLength: input.length,
@@ -262,7 +347,7 @@
       hasPayload: false,
       method: null,
       header: null,
-      emojiCount: emojiTokens.length,
+      emojiCount: rawV2.length,
       hiddenCharCount: zw.length,
       visibleLength: visibleText.length,
       totalLength: input.length,
@@ -270,32 +355,53 @@
     };
   }
 
+  function generateUniqueEmojis(count = 50) {
+    // Fisher-Yates shuffle a copy of the 256-emoji pool using crypto RNG
+    // Guaranteeing `count` strictly unique emojis every single time
+    const pool = EMOJI_ALPHABET_256.slice();
+    for (let i = pool.length - 1; i > pool.length - 1 - count; i--) {
+      const j = randomIndex(i + 1);
+      const tmp = pool[i];
+      pool[i] = pool[j];
+      pool[j] = tmp;
+    }
+    return pool.slice(pool.length - count);
+  }
+
+  let lastEmojiLine = "";
+
+  function generateRandomEmojiLine(count = 50) {
+    let line = "";
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const emojis = generateUniqueEmojis(count);
+      line = emojis.join("");
+      if (line !== lastEmojiLine) {
+        lastEmojiLine = line;
+        return { emojis, line };
+      }
+    }
+    const emojis = generateUniqueEmojis(count);
+    return { emojis, line: emojis.join("") };
+  }
+
   async function encodeToEmojis(secretText, password = "") {
     if (!secretText || secretText.length === 0) {
       throw new Error("Please enter a secret message to convert into emojis.");
     }
 
-    const plainBytes = textEncoder.encode(secretText);
-    const isEncrypted = Boolean(password && password.length > 0);
-    const payloadBytes = isEncrypted
-      ? await encryptPayload(plainBytes, password)
-      : plainBytes;
+    // Generate exactly 50 strictly unique colorful emojis (fresh every call)
+    // and embed the TSG1 packet (supports any message length & AES-256-GCM!)
+    // invisibly inside the single-line emoji string.
+    const { emojis, line } = generateRandomEmojiLine(50);
+    const res = await encodeText(line, secretText, password);
 
-    const header = buildHeader({
-      isEncrypted,
-      payloadLength: payloadBytes.length,
-    }, MAGIC_EMOJI);
-
-    const packet = new Uint8Array(HEADER_BYTES + payloadBytes.length);
-    packet.set(header, 0);
-    packet.set(payloadBytes, HEADER_BYTES);
-
-    const emojiText = bytesToEmojis(packet);
     return {
-      emojiText,
-      emojiCount: packet.length * 2,
-      payloadLength: payloadBytes.length,
-      isEncrypted,
+      emojiText: res.stegoText,
+      visibleEmojiLine: line,
+      emojiCount: emojis.length,
+      hiddenCharCount: res.hiddenCharCount,
+      payloadLength: res.payloadLength,
+      isEncrypted: res.isEncrypted,
     };
   }
 
@@ -392,11 +498,47 @@
   async function decodeText(stegoText, password = "") {
     const input = stegoText || "";
 
-    // 1. Auto-detect Emoji Steganography (ESG1)
-    const emojiTokens = extractEmojiTokens(input);
+    // 1. Auto-detect ESG2 (256-emoji salted)
+    const rawV2 = extractEmojiV2Bytes(input);
+    const unmaskedV2 = unmaskEmojiV2(rawV2);
+    if (unmaskedV2) {
+      const h2 = parseHeaderV2(unmaskedV2);
+      if (h2) {
+        const expectedTotal = HEADER_BYTES_V2 + h2.payloadLength;
+        if (unmaskedV2.length < expectedTotal) {
+          throw new Error(
+            `Emoji payload appears truncated (${unmaskedV2.length - HEADER_BYTES_V2} of ${h2.payloadLength} bytes found).`
+          );
+        }
+        const payloadBytes = unmaskedV2.slice(HEADER_BYTES_V2, expectedTotal);
+        let plainBytes = payloadBytes;
+        if (h2.isEncrypted) {
+          if (!password) {
+            throw new Error("This emoji message is encrypted. Please enter the password.");
+          }
+          plainBytes = await decryptPayload(payloadBytes, password);
+        }
+        let secretText;
+        try {
+          secretText = textDecoder.decode(plainBytes);
+        } catch {
+          throw new Error("Decoded bytes are not valid UTF-8 text.");
+        }
+        return {
+          secretText,
+          method: "emoji",
+          header: h2,
+          emojiCount: 1 + expectedTotal,
+          hiddenCharCount: 0,
+        };
+      }
+    }
+
+    // 2. Auto-detect legacy ESG1 (16-emoji)
+    const emojiTokens = extractEmojiV1Tokens(input);
     if (emojiTokens.length >= HEADER_BYTES * 2) {
-      const emojiBytes = emojisToBytes(emojiTokens);
-      const emojiHeader = parseHeader(emojiBytes.slice(0, HEADER_BYTES), MAGIC_EMOJI, "ESG1");
+      const emojiBytes = emojisV1ToBytes(emojiTokens);
+      const emojiHeader = parseHeader(emojiBytes.slice(0, HEADER_BYTES), MAGIC_EMOJI_V1, "ESG1");
       if (emojiHeader) {
         const expectedTotal = HEADER_BYTES + emojiHeader.payloadLength;
         if (emojiBytes.length < expectedTotal) {
@@ -428,16 +570,16 @@
       }
     }
 
-    // 2. Fall back to Zero-Width Unicode (TSG1)
+    // 3. Fall back to Zero-Width Unicode (TSG1)
     const zw = extractZeroWidthChars(input);
     if (zw.length < HEADER_BYTES * 4) {
-      throw new Error("No hidden TSG1 (invisible) or ESG1 (emoji) message found.");
+      throw new Error("No hidden TSG1 (invisible) or ESG2/ESG1 (emoji) message found.");
     }
 
     const allBytes = zeroWidthToBytes(zw);
     const header = parseHeader(allBytes.slice(0, HEADER_BYTES), MAGIC_ZW, "TSG1");
     if (!header) {
-      throw new Error("No valid TSG1 or ESG1 header found in the pasted text.");
+      throw new Error("No valid TSG1 or ESG2/ESG1 header found in the pasted text.");
     }
 
     const expectedTotal = HEADER_BYTES + header.payloadLength;
@@ -476,8 +618,9 @@
     HEADER_BYTES,
     ENCRYPTION_OVERHEAD,
     ZW_ALPHABET,
-    EMOJI_ALPHABET,
+    EMOJI_ALPHABET: EMOJI_ALPHABET_256,
     generateRandomCoverText,
+    generateUniqueEmojis,
     encodeInRandomText,
     encodeText,
     encodeToEmojis,

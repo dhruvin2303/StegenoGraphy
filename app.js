@@ -663,19 +663,19 @@
   // Text Steganography (Zero-Width Unicode TSG1 & Emoji ESG1)
   // =========================================================================
   const TextEngine = globalThis.TextStegEngine;
-  let textMethod = "zw"; // "zw" | "emoji"
+  let textMethod = "emoji"; // "emoji" | "zw"
   let lastStegoText = "";
   let revealHiddenDots = false;
 
   function applyTextMethodUI() {
     const isEmoji = textMethod === "emoji";
     $("txt-secret-mode-note").textContent = isEmoji
-      ? "(converted into different emojis)"
+      ? "(converted into 50 different emojis)"
       : "(hidden in a fresh random 15-word message)";
     $("txt-secret").placeholder = isEmoji
-      ? "Type any text to convert into a stream of different emojis..."
+      ? "Type any secret message — it will become a fresh line of 50 different emojis every time..."
       : "Type your secret message — it will be hidden inside a brand-new random 15-word sentence every time...";
-    $("btn-txt-encode").textContent = isEmoji ? "Convert Text to Emojis" : "Hide in Random 15-Word Message";
+    $("btn-txt-encode").textContent = isEmoji ? "Convert to 50 Different Emojis" : "Hide in Random 15-Word Message";
     $("btn-txt-reveal").classList.toggle("hidden", isEmoji);
     $("txt-encode-result").classList.add("hidden");
     $("txt-encode-error").classList.add("hidden");
@@ -713,10 +713,15 @@
       if (info.hasPayload && info.header) {
         if (info.method === "emoji") {
           infoBox.textContent =
-            `Detected ESG1 Emoji v${info.header.version} · ` +
+            `Detected ESG${info.header.version} Emoji · ` +
             `${info.header.isEncrypted ? "AES-256-GCM Encrypted" : "Unencrypted"} · ` +
             `${formatBytes(info.header.payloadLength)} · ` +
             `${info.emojiCount} emojis`;
+        } else if (info.emojiCount >= 2) {
+          infoBox.textContent =
+            `Detected TSG1 hidden message inside ${info.emojiCount} emojis · ` +
+            `${info.header.isEncrypted ? "AES-256-GCM Encrypted" : "Unencrypted"} · ` +
+            `${formatBytes(info.header.payloadLength)}`;
         } else {
           infoBox.textContent =
             `Detected TSG1 v${info.header.version} · ` +
@@ -778,10 +783,10 @@
           revealHiddenDots = false;
           renderTextStegoOutput();
           $("txt-output-stats").textContent =
-            `${res.emojiCount} emojis generated · ${formatBytes(res.payloadLength)} payload · ` +
+            `${res.emojiCount} unique emojis · Hidden: ${res.hiddenCharCount} invisible chars · ` +
             `${res.isEncrypted ? "AES-256-GCM" : "Unencrypted"}`;
           $("txt-encode-result").classList.remove("hidden");
-          showToast("Text converted into emojis!");
+          showToast("Converted into 50 unique emojis!");
         } else {
           const res = await TextEngine.encodeInRandomText(
             $("txt-secret").value,
@@ -859,7 +864,7 @@
         $("txt-decoded-secret").value = res.secretText;
         const byteCount = textEncoder.encode(res.secretText).length;
         const modeLabel = res.method === "emoji"
-          ? `ESG1 Emoji · ${res.emojiCount} emojis`
+          ? `ESG${res.header.version} Emoji · ${res.emojiCount} emojis`
           : `TSG1 Invisible · ${res.hiddenCharCount} invisible chars`;
         $("txt-decoded-meta").textContent =
           `${res.secretText.length} chars · ${formatBytes(byteCount)} · ` +
