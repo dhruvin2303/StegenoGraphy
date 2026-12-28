@@ -40,7 +40,7 @@
         vy: (Math.random() - 0.5) * 0.34 - 0.08,
         r: Math.random() * 1.9 + 0.9,
         alpha: Math.random() * 0.42 + 0.16,
-        hue: Math.random() > 0.5 ? "96, 165, 250" : "56, 189, 248",
+        hue: Math.random() > 0.45 ? "118, 178, 232" : "148, 136, 250",
         isBit,
         bitChar: Math.random() > 0.5 ? "1" : "0",
         phase: Math.random() * Math.PI * 2,
@@ -74,7 +74,7 @@
         if (d2 < linkDist * linkDist) {
           const d = Math.sqrt(d2);
           const opacity = (1 - d / linkDist) * 0.16;
-          ctx.strokeStyle = `rgba(96, 165, 250, ${opacity.toFixed(3)})`;
+          ctx.strokeStyle = `rgba(128, 182, 232, ${opacity.toFixed(3)})`;
           ctx.lineWidth = 0.8;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
@@ -90,7 +90,7 @@
         const md = Math.hypot(mdx, mdy);
         if (md < mouseDist) {
           const opacity = (1 - md / mouseDist) * 0.32;
-          ctx.strokeStyle = `rgba(56, 189, 248, ${opacity.toFixed(3)})`;
+          ctx.strokeStyle = `rgba(148, 136, 250, ${opacity.toFixed(3)})`;
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(p.x, p.y);
