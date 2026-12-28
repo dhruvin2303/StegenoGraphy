@@ -1,0 +1,625 @@
+/**
+ * StegLab — UI Controller
+ */
+(() => {
+  const {
+    ENCRYPTION_OVERHEAD,
+    calculateCapacityBytes,
+    encode,
+    decode,
+    inspectHeader,
+    buildDiffMap,
+    buildBitPlane,
+    formatBytes,
+  } = globalThis.StegEngine;
+
+  const textEncoder = new TextEncoder();
+
+  const state = {
+    payloadMode: "text",
+    lsbDepth: 1,
+    coverImageData: null,
+    coverFilename: "cover",
+    stegoImageData: null,
+    secretFileBytes: null,
+    secretFileName: "",
+    decodeImageData: null,
+    extractedFile: null,
+    inspectorPrimary: null,
+    inspectorCompareOrig: null,
+    inspectorChannel: "all",
+  };
+
+  // Elements
+  const $ = (id) => document.getElementById(id);
+
+  // Toast
+  let toastTimer = null;
+  function showToast(message) {
+    const el = $("toast");
+    el.textContent = message;
+    el.classList.add("show");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+
+  // Tabs
+  function switchTab(tabName) {
+    document.querySelectorAll(".tab-btn").forEach((btn) => {
+      const active = btn.dataset.tab === tabName;
+      btn.classList.toggle("active", active);
+      btn.setAttribute("aria-selected", String(active));
+    });
+    document.querySelectorAll(".tab-panel").forEach((panel) => {
+      panel.classList.toggle("active", panel.id === `tab-${tabName}`);
+    });
+  }
+
+  document.querySelectorAll(".tab-btn").forEach((btn) => {
+    btn.addEventListener("click", () => switchTab(btn.dataset.tab));
+  });
+
+  // Password visibility toggles
+  document.querySelectorAll(".toggle-pw").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      const input = $(btn.dataset.target);
+      const isHidden = input.type === "password";
+      input.type = isHidden ? "text" : "password";
+      btn.textContent = isHidden ? "Hide" : "Show";
+    });
+  });
+
+  // Helper: render ImageData to a canvas element
+  function drawImageData(canvas, imageData) {
+    canvas.width = imageData.width;
+    canvas.height = imageData.height;
+    const ctx = canvas.getContext("2d");
+    ctx.putImageData(imageData, 0, 0);
+  }
+
+  // Helper: load image file into non-premultiplied RGBA ImageData (flattening alpha < 255 if needed)
+  function loadImageFile(file) {
+    return new Promise((resolve, reject) => {
+      if (!file || !file.type.startsWith("image/")) {
+        reject(new Error("Please choose a valid image file (PNG, JPEG, WebP)."));
+        return;
+      }
+      const url = URL.createObjectURL(file);
+      const img = new Image();
+      img.onload = () => {
+        try {
+          const canvas = document.createElement("canvas");
+          canvas.width = img.naturalWidth;
+          canvas.height = img.naturalHeight;
+          const ctx = canvas.getContext("2d", { willReadFrequently: true });
+          ctx.drawImage(img, 0, 0);
+          const raw = ctx.getImageData(0, 0, canvas.width, canvas.height);
+
+          let hadTransparency = false;
+          for (let i = 3; i < raw.data.length; i += 4) {
+            if (raw.data[i] < 255) {
+              hadTransparency = true;
+              break;
+            }
+          }
+
+          let finalData = raw;
+          if (hadTransparency) {
+            ctx.fillStyle = "#ffffff";
+            ctx.fillRect(0, 0, canvas.width, canvas.height);
+            ctx.drawImage(img, 0, 0);
+            finalData = ctx.getImageData(0, 0, canvas.width, canvas.height);
+            for (let i = 3; i < finalData.data.length; i += 4) {
+              finalData.data[i] = 255;
+            }
+          }
+
+          resolve({
+            imageData: finalData,
+            hadTransparency,
+            filename: file.name,
+            fileSize: file.size,
+          });
+        } catch (err) {
+          reject(err);
+        } finally {
+          URL.revokeObjectURL(url);
+        }
+      };
+      img.onerror = () => {
+        URL.revokeObjectURL(url);
+        reject(new Error("Could not decode that image file."));
+      };
+      img.src = url;
+    });
+  }
+
+  // Generate a crisp procedural sample cover image (640x400)
+  function generateSampleImageData() {
+    const w = 640;
+    const h = 400;
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+
+    // Rich sky gradient
+    const sky = ctx.createLinearGradient(0, 0, w, h);
+    sky.addColorStop(0, "#0f2042");
+    sky.addColorStop(0.5, "#1b4d7a");
+    sky.addColorStop(1, "#3885a8");
+    ctx.fillStyle = sky;
+    ctx.fillRect(0, 0, w, h);
+
+    // Subtle stars
+    for (let i = 0; i < 65; i++) {
+      const sx = (i * 97) % w;
+      const sy = (i * 53) % (h * 0.52);
+      const r = (i % 3 === 0) ? 1.8 : 1.0;
+      ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + (i % 5) * 0.12})`;
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Glowing moon/sun disc
+    const glow = ctx.createRadialGradient(470, 115, 10, 470, 115, 120);
+    glow.addColorStop(0, "rgba(255, 232, 163, 0.95)");
+    glow.addColorStop(0.3, "rgba(255, 184, 108, 0.35)");
+    glow.addColorStop(1, "rgba(255, 184, 108, 0)");
+    ctx.fillStyle = glow;
+    ctx.beginPath();
+    ctx.arc(470, 115, 120, 0, Math.PI * 2);
+    ctx.fill();
+
+    // Layered mountains
+    const drawRidge = (color, points) => {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.moveTo(0, h);
+      points.forEach(([x, y]) => ctx.lineTo(x, y));
+      ctx.lineTo(w, h);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    drawRidge("#173452", [[0, 260], [110, 200], [210, 240], [340, 180], [460, 235], [560, 195], [640, 230]]);
+    drawRidge("#10253b", [[0, 300], [90, 250], [220, 290], [320, 235], [440, 285], [540, 245], [640, 280]]);
+    drawRidge("#091624", [[0, 340], [140, 305], [270, 330], [410, 295], [550, 325], [640, 305]]);
+
+    // Subtle film-like grain so image behaves like a realistic cover photo
+    const imgData = ctx.getImageData(0, 0, w, h);
+    let seed = 4219;
+    const rand = () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+    for (let i = 0; i < imgData.data.length; i += 4) {
+      const n = Math.floor((rand() - 0.5) * 8);
+      imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + n));
+      imgData.data[i + 1] = Math.max(0, Math.min(255, imgData.data[i + 1] + n));
+      imgData.data[i + 2] = Math.max(0, Math.min(255, imgData.data[i + 2] + n));
+      imgData.data[i + 3] = 255;
+    }
+    return imgData;
+  }
+
+  // Drag-and-drop binder
+  function bindDropzone(zone, input, onFile) {
+    zone.addEventListener("click", () => input.click());
+    zone.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        input.click();
+      }
+    });
+    input.addEventListener("change", () => {
+      if (input.files && input.files[0]) {
+        onFile(input.files[0]);
+        input.value = "";
+      }
+    });
+    ["dragenter", "dragover"].forEach((evt) => {
+      zone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        zone.classList.add("dragover");
+      });
+    });
+    ["dragleave", "drop"].forEach((evt) => {
+      zone.addEventListener(evt, (e) => {
+        e.preventDefault();
+        zone.classList.remove("dragover");
+      });
+    });
+    zone.addEventListener("drop", (e) => {
+      const file = e.dataTransfer && e.dataTransfer.files[0];
+      if (file) onFile(file);
+    });
+  }
+
+  // Estimate payload bytes currently queued
+  function getPlannedPayloadBytes() {
+    let baseBytes = 0;
+    if (state.payloadMode === "text") {
+      baseBytes = textEncoder.encode($("secret-text").value).length;
+    } else if (state.secretFileBytes) {
+      const nameBytes = textEncoder.encode(state.secretFileName || "secret.bin").length;
+      baseBytes = 2 + nameBytes + state.secretFileBytes.length;
+    }
+    if (baseBytes === 0) return 0;
+    const encrypted = $("encode-password").value.length > 0;
+    return encrypted ? baseBytes + ENCRYPTION_OVERHEAD : baseBytes;
+  }
+
+  function updateCapacityUI() {
+    const text = $("secret-text").value;
+    const textBytes = textEncoder.encode(text).length;
+    $("secret-text-stats").textContent = `${text.length} chars · ${formatBytes(textBytes)} UTF-8`;
+
+    const encodeBtn = $("btn-encode");
+    if (!state.coverImageData) {
+      $("capacity-label").textContent = "0 B / 0 B (0%)";
+      $("capacity-bar").style.width = "0%";
+      $("capacity-bar").classList.remove("warn", "over");
+      encodeBtn.disabled = true;
+      return;
+    }
+
+    const cap = calculateCapacityBytes(
+      state.coverImageData.width,
+      state.coverImageData.height,
+      state.lsbDepth
+    );
+    const used = getPlannedPayloadBytes();
+    const pct = cap > 0 ? (used / cap) * 100 : 0;
+
+    $("capacity-label").textContent = `${formatBytes(used)} / ${formatBytes(cap)} (${pct.toFixed(1)}%)`;
+    const bar = $("capacity-bar");
+    bar.style.width = `${Math.min(100, pct)}%`;
+    bar.classList.toggle("over", used > cap);
+    bar.classList.toggle("warn", used <= cap && pct >= 80);
+
+    encodeBtn.disabled = used === 0 || used > cap;
+  }
+
+  function setCoverImage(imageData, name, hadTransparency = false) {
+    state.coverImageData = imageData;
+    state.coverFilename = name.replace(/\.[^.]+$/, "") || "cover";
+    state.stegoImageData = null;
+
+    $("encode-drop-empty").classList.add("hidden");
+    $("encode-drop-preview").classList.remove("hidden");
+    drawImageData($("encode-cover-preview"), imageData);
+    $("encode-cover-meta").textContent =
+      `${name} · ${imageData.width}×${imageData.height} px · ${(imageData.width * imageData.height).toLocaleString()} pixels`;
+
+    $("transparency-notice").classList.toggle("hidden", !hadTransparency);
+    $("encode-error").classList.add("hidden");
+    $("encode-result-card").classList.add("hidden");
+    updateCapacityUI();
+  }
+
+  // Encode dropzone
+  bindDropzone($("encode-dropzone"), $("encode-image-input"), async (file) => {
+    try {
+      const loaded = await loadImageFile(file);
+      setCoverImage(loaded.imageData, loaded.filename, loaded.hadTransparency);
+    } catch (err) {
+      $("encode-error").textContent = err.message;
+      $("encode-error").classList.remove("hidden");
+    }
+  });
+
+  // Sample image generator
+  $("btn-generate-sample").addEventListener("click", () => {
+    const sample = generateSampleImageData();
+    setCoverImage(sample, "sample-night.png", false);
+    showToast("Sample 640×400 cover image generated");
+  });
+
+  // Secret file dropzone
+  bindDropzone($("secret-file-dropzone"), $("secret-file-input"), async (file) => {
+    const buf = await file.arrayBuffer();
+    state.secretFileBytes = new Uint8Array(buf);
+    state.secretFileName = file.name;
+    $("secret-file-label").innerHTML = `<strong>${escapeHtml(file.name)}</strong>`;
+    $("secret-file-sublabel").textContent = `${formatBytes(state.secretFileBytes.length)} ready to embed`;
+    updateCapacityUI();
+  });
+
+  // Payload mode toggle
+  document.querySelectorAll("[data-payload-mode]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.payloadMode = btn.dataset.payloadMode;
+      document.querySelectorAll("[data-payload-mode]").forEach((b) =>
+        b.classList.toggle("active", b === btn)
+      );
+      $("payload-text-panel").classList.toggle("hidden", state.payloadMode !== "text");
+      $("payload-file-panel").classList.toggle("hidden", state.payloadMode !== "file");
+      updateCapacityUI();
+    });
+  });
+
+  // LSB depth selector
+  document.querySelectorAll("[data-depth]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.lsbDepth = Number(btn.dataset.depth);
+      document.querySelectorAll("[data-depth]").forEach((b) =>
+        b.classList.toggle("active", b === btn)
+      );
+      updateCapacityUI();
+    });
+  });
+
+  $("secret-text").addEventListener("input", updateCapacityUI);
+  $("encode-password").addEventListener("input", updateCapacityUI);
+
+  // Encode action
+  $("btn-encode").addEventListener("click", async () => {
+    const errBox = $("encode-error");
+    errBox.classList.add("hidden");
+    const btn = $("btn-encode");
+    btn.disabled = true;
+    const origLabel = btn.textContent;
+    btn.textContent = "Encoding...";
+
+    try {
+      const result = await encode(state.coverImageData, {
+        mode: state.payloadMode,
+        text: $("secret-text").value,
+        filename: state.secretFileName,
+        fileBytes: state.secretFileBytes,
+        lsbDepth: state.lsbDepth,
+        password: $("encode-password").value,
+      });
+
+      state.stegoImageData = result.stegoImageData;
+      const { metrics, info } = result;
+
+      $("metric-psnr").textContent = Number.isFinite(metrics.psnr)
+        ? `${metrics.psnr.toFixed(2)} dB`
+        : "∞ dB";
+      $("metric-psnr-note").textContent =
+        !Number.isFinite(metrics.psnr) || metrics.psnr >= 45
+          ? "Virtually indistinguishable"
+          : metrics.psnr >= 35
+          ? "Very high visual quality"
+          : "Noticeable at close zoom";
+      $("metric-mse").textContent = metrics.mse.toFixed(4);
+      $("metric-changed").textContent = `${metrics.changedPixelsPct.toFixed(2)}%`;
+      $("metric-changed-note").textContent =
+        `${metrics.changedPixels.toLocaleString()} px · Max diff: ±${metrics.maxDiff}`;
+      $("metric-payload").textContent = formatBytes(info.payloadLength);
+      $("metric-payload-note").textContent =
+        `${info.lsbDepth}-bit LSB · ${info.isEncrypted ? "AES-256-GCM" : "Unencrypted"}`;
+
+      drawImageData($("result-orig-canvas"), state.coverImageData);
+      drawImageData($("result-stego-canvas"), state.stegoImageData);
+      $("encode-result-card").classList.remove("hidden");
+      $("encode-result-card").scrollIntoView({ behavior: "smooth", block: "nearest" });
+      showToast("Stego PNG encoded successfully");
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("hidden");
+    } finally {
+      btn.textContent = origLabel;
+      updateCapacityUI();
+    }
+  });
+
+  // Download stego PNG
+  $("btn-download-stego").addEventListener("click", () => {
+    if (!state.stegoImageData) return;
+    const canvas = document.createElement("canvas");
+    drawImageData(canvas, state.stegoImageData);
+    canvas.toBlob((blob) => {
+      if (!blob) return;
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = `${state.coverFilename}-stego.png`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast("Downloaded lossless stego PNG");
+    }, "image/png");
+  });
+
+  // Quick-send encoded image to Decode tab
+  $("btn-send-to-decode").addEventListener("click", () => {
+    if (!state.stegoImageData) return;
+    setDecodeImage(state.stegoImageData, `${state.coverFilename}-stego.png`);
+    switchTab("decode");
+    showToast("Loaded encoded image into Decode tab");
+  });
+
+  // Quick-send encoded image to Inspector tab
+  $("btn-send-to-inspector").addEventListener("click", () => {
+    if (!state.stegoImageData) return;
+    state.inspectorPrimary = state.stegoImageData;
+    state.inspectorCompareOrig = state.coverImageData;
+    renderInspector();
+    switchTab("inspector");
+  });
+
+  // Decode tab logic
+  function setDecodeImage(imageData, name) {
+    state.decodeImageData = imageData;
+    state.extractedFile = null;
+
+    $("decode-drop-empty").classList.add("hidden");
+    $("decode-drop-preview").classList.remove("hidden");
+    drawImageData($("decode-preview-canvas"), imageData);
+    $("decode-preview-meta").textContent = `${name} · ${imageData.width}×${imageData.height} px`;
+
+    $("decode-error").classList.add("hidden");
+    $("decode-text-result").classList.add("hidden");
+    $("decode-file-result").classList.add("hidden");
+    $("btn-copy-secret").classList.add("hidden");
+    $("decode-empty-state").classList.remove("hidden");
+
+    const infoBox = $("decode-header-info");
+    try {
+      const header = inspectHeader(imageData);
+      if (header) {
+        infoBox.textContent =
+          `Detected STG1 v${header.version} · ${header.lsbDepth}-bit LSB · ` +
+          `${header.isFile ? "File" : "Text"} · ` +
+          `${header.isEncrypted ? "AES-256-GCM Encrypted" : "Unencrypted"} · ` +
+          `${formatBytes(header.payloadLength)}`;
+        infoBox.classList.remove("hidden");
+      } else {
+        infoBox.classList.add("hidden");
+      }
+    } catch (err) {
+      infoBox.textContent = err.message;
+      infoBox.classList.remove("hidden");
+    }
+
+    $("btn-decode").disabled = false;
+  }
+
+  bindDropzone($("decode-dropzone"), $("decode-image-input"), async (file) => {
+    try {
+      const loaded = await loadImageFile(file);
+      setDecodeImage(loaded.imageData, loaded.filename);
+    } catch (err) {
+      $("decode-error").textContent = err.message;
+      $("decode-error").classList.remove("hidden");
+    }
+  });
+
+  $("btn-decode").addEventListener("click", async () => {
+    if (!state.decodeImageData) return;
+    const errBox = $("decode-error");
+    errBox.classList.add("hidden");
+
+    const btn = $("btn-decode");
+    btn.disabled = true;
+    const origLabel = btn.textContent;
+    btn.textContent = "Extracting...";
+
+    try {
+      const res = await decode(state.decodeImageData, $("decode-password").value);
+      $("decode-empty-state").classList.add("hidden");
+
+      if (res.mode === "text") {
+        $("decode-file-result").classList.add("hidden");
+        $("decode-text-result").classList.remove("hidden");
+        $("btn-copy-secret").classList.remove("hidden");
+        $("decoded-text").value = res.text;
+        const byteCount = textEncoder.encode(res.text).length;
+        $("decoded-text-meta").textContent =
+          `${res.text.length} chars · ${formatBytes(byteCount)} · ${res.header.lsbDepth}-bit LSB`;
+        showToast("Secret message extracted");
+      } else {
+        state.extractedFile = { filename: res.filename, bytes: res.fileBytes };
+        $("decode-text-result").classList.add("hidden");
+        $("btn-copy-secret").classList.add("hidden");
+        $("decode-file-result").classList.remove("hidden");
+        $("decoded-file-name").textContent = res.filename;
+        $("decoded-file-size").textContent = formatBytes(res.fileBytes.length);
+        showToast(`Extracted file: ${res.filename}`);
+      }
+    } catch (err) {
+      errBox.textContent = err.message;
+      errBox.classList.remove("hidden");
+    } finally {
+      btn.textContent = origLabel;
+      btn.disabled = false;
+    }
+  });
+
+  $("btn-copy-secret").addEventListener("click", async () => {
+    const val = $("decoded-text").value;
+    if (!val) return;
+    try {
+      await navigator.clipboard.writeText(val);
+      showToast("Copied extracted text to clipboard");
+    } catch {
+      $("decoded-text").select();
+      showToast("Selected text — press Ctrl/Cmd+C to copy");
+    }
+  });
+
+  $("btn-download-extracted").addEventListener("click", () => {
+    if (!state.extractedFile) return;
+    const blob = new Blob([state.extractedFile.bytes]);
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = state.extractedFile.filename || "extracted.bin";
+    a.click();
+    URL.revokeObjectURL(url);
+  });
+
+  // Inspector logic
+  function renderInspector() {
+    if (!state.inspectorPrimary) {
+      $("inspector-empty").classList.remove("hidden");
+      $("inspector-views").classList.add("hidden");
+      return;
+    }
+
+    $("inspector-empty").classList.add("hidden");
+    $("inspector-views").classList.remove("hidden");
+
+    const bitIndex = Number($("inspector-bit").value);
+    const amp = Number($("inspector-amp").value);
+    const bitName = bitIndex === 0 ? "LSB" : bitIndex === 7 ? "MSB" : `Bit ${bitIndex}`;
+    $("inspector-bit-label").textContent = `Bit ${bitIndex} (${bitName})`;
+    $("inspector-amp-label").textContent = `${amp}×`;
+
+    const plane = buildBitPlane(state.inspectorPrimary, bitIndex, state.inspectorChannel);
+    drawImageData($("inspector-bitplane-canvas"), plane);
+    $("inspector-left-caption").textContent =
+      `Bit Plane ${bitIndex} (${bitName}) · ${state.inspectorChannel.toUpperCase()} Channel`;
+
+    const diffWrapper = $("inspector-diff-wrapper");
+    if (
+      state.inspectorCompareOrig &&
+      state.inspectorCompareOrig.width === state.inspectorPrimary.width &&
+      state.inspectorCompareOrig.height === state.inspectorPrimary.height
+    ) {
+      diffWrapper.classList.remove("hidden");
+      const diff = buildDiffMap(state.inspectorCompareOrig, state.inspectorPrimary, amp);
+      drawImageData($("inspector-diff-canvas"), diff);
+      $("inspector-right-caption").textContent = `Amplified Pixel Diff (${amp}× · Original vs Stego)`;
+    } else {
+      diffWrapper.classList.add("hidden");
+    }
+  }
+
+  $("inspector-image-input").addEventListener("change", async (e) => {
+    const file = e.target.files && e.target.files[0];
+    if (!file) return;
+    try {
+      const loaded = await loadImageFile(file);
+      state.inspectorPrimary = loaded.imageData;
+      state.inspectorCompareOrig = null;
+      renderInspector();
+    } catch (err) {
+      showToast(err.message);
+    }
+    e.target.value = "";
+  });
+
+  $("inspector-bit").addEventListener("input", renderInspector);
+  $("inspector-amp").addEventListener("input", renderInspector);
+  document.querySelectorAll("[data-channel]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.inspectorChannel = btn.dataset.channel;
+      document.querySelectorAll("[data-channel]").forEach((b) =>
+        b.classList.toggle("active", b === btn)
+      );
+      renderInspector();
+    });
+  });
+
+  function escapeHtml(str) {
+    return str.replace(/[&<>"']/g, (ch) => (
+      { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[ch]
+    ));
+  }
+
+  updateCapacityUI();
+})();

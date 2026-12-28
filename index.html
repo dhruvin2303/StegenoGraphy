@@ -1,0 +1,363 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>StegLab — Image Steganography Studio</title>
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%233f6a58' stroke-width='2'%3E%3Crect x='3' y='3' width='18' height='18' rx='3'/%3E%3Ccircle cx='8.5' cy='8.5' r='1.5'/%3E%3Cpath d='M21 15l-5-5L5 21'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <rect x="3" y="3" width="18" height="18" rx="3"></rect>
+            <circle cx="8.5" cy="8.5" r="1.5"></circle>
+            <path d="M21 15l-5-5L5 21"></path>
+            <rect x="13" y="5" width="4" height="3" rx="0.5" fill="currentColor" stroke="none"></rect>
+          </svg>
+        </div>
+        <div>
+          <h1>StegLab</h1>
+          <p class="subtitle">LSB Image Steganography &amp; Bit-Plane Studio</p>
+        </div>
+      </div>
+      <div class="header-badges">
+        <span class="pill pill-accent">STG1</span>
+        <span class="pill">AES-256-GCM</span>
+        <span class="pill">Client-side</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Steganography tools">
+      <button class="tab-btn active" role="tab" aria-selected="true" data-tab="encode">
+        Encode
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="decode">
+        Decode
+      </button>
+      <button class="tab-btn" role="tab" aria-selected="false" data-tab="inspector">
+        Inspector
+      </button>
+    </nav>
+
+    <main>
+      <!-- ENCODE TAB -->
+      <section id="tab-encode" class="tab-panel active" role="tabpanel">
+        <div class="grid-two">
+          <!-- Left: Secret Payload -->
+          <div class="card">
+            <div class="card-header">
+              <h2>1. Secret Payload</h2>
+              <div class="segmented" role="group" aria-label="Payload type">
+                <button type="button" class="seg-btn active" data-payload-mode="text">Text</button>
+                <button type="button" class="seg-btn" data-payload-mode="file">File</button>
+              </div>
+            </div>
+
+            <div id="payload-text-panel">
+              <label for="secret-text" class="field-label">Secret Message</label>
+              <textarea
+                id="secret-text"
+                rows="5"
+                placeholder="Type or paste the confidential message you want to hide inside the cover image..."
+              ></textarea>
+              <div class="field-hint">
+                <span id="secret-text-stats" class="mono">0 chars · 0 B UTF-8</span>
+              </div>
+            </div>
+
+            <div id="payload-file-panel" class="hidden">
+              <label class="field-label">Secret File</label>
+              <div id="secret-file-dropzone" class="dropzone dropzone-compact" tabindex="0" role="button" aria-label="Upload secret file">
+                <input type="file" id="secret-file-input" hidden />
+                <p id="secret-file-label"><strong>Drop any file here</strong> or click to select</p>
+                <span id="secret-file-sublabel">Filename is stored inside the hidden packet</span>
+              </div>
+            </div>
+
+            <div class="form-row">
+              <div class="form-group">
+                <label class="field-label">LSB Bit Depth</label>
+                <div class="depth-selector" role="group" aria-label="LSB bit depth">
+                  <button type="button" class="depth-btn active" data-depth="1">
+                    <strong>1-bit</strong>
+                    <span>Stealth</span>
+                  </button>
+                  <button type="button" class="depth-btn" data-depth="2">
+                    <strong>2-bit</strong>
+                    <span>Balanced</span>
+                  </button>
+                  <button type="button" class="depth-btn" data-depth="4">
+                    <strong>4-bit</strong>
+                    <span>Max Space</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div class="form-group">
+              <label for="encode-password" class="field-label">
+                Optional Password <span class="label-note">(AES-256-GCM + PBKDF2)</span>
+              </label>
+              <div class="input-with-btn">
+                <input
+                  type="password"
+                  id="encode-password"
+                  placeholder="Leave blank for plain steganography"
+                  autocomplete="new-password"
+                />
+                <button type="button" class="btn btn-ghost btn-sm toggle-pw" data-target="encode-password">Show</button>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button type="button" id="btn-encode" class="btn btn-primary" disabled>
+                Encode &amp; Generate Stego PNG
+              </button>
+            </div>
+            <div id="encode-error" class="notice notice-error hidden"></div>
+          </div>
+
+          <!-- Right: Cover Image -->
+          <div class="card">
+            <div class="card-header">
+              <h2>2. Cover Image</h2>
+              <button type="button" id="btn-generate-sample" class="btn btn-ghost btn-sm">
+                Generate Sample Image
+              </button>
+            </div>
+
+            <div id="encode-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload cover image">
+              <input type="file" id="encode-image-input" accept="image/*" hidden />
+              <div class="dropzone-empty" id="encode-drop-empty">
+                <div class="drop-icon" aria-hidden="true">↑</div>
+                <p><strong>Drop an image here</strong> or click to browse</p>
+                <span>PNG, JPEG, or WebP · Output is always lossless PNG</span>
+              </div>
+              <div class="dropzone-preview hidden" id="encode-drop-preview">
+                <canvas id="encode-cover-preview"></canvas>
+                <div class="preview-meta" id="encode-cover-meta"></div>
+              </div>
+            </div>
+
+            <div id="transparency-notice" class="notice notice-warn hidden">
+              Transparent pixels were flattened onto a solid white background to prevent browser alpha premultiplication from altering hidden LSB bits.
+            </div>
+
+            <div class="capacity-box">
+              <div class="capacity-row">
+                <span>Capacity Used</span>
+                <span id="capacity-label" class="mono">0 B / 0 B (0%)</span>
+              </div>
+              <div class="progress-track">
+                <div id="capacity-bar" class="progress-fill" style="width: 0%"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Encode Results -->
+        <div id="encode-result-card" class="card result-card hidden">
+          <div class="card-header">
+            <h2>3. Encoded Output &amp; Quality Metrics</h2>
+            <div class="header-actions">
+              <button type="button" id="btn-send-to-decode" class="btn btn-ghost btn-sm">Test in Decode</button>
+              <button type="button" id="btn-send-to-inspector" class="btn btn-ghost btn-sm">Inspect Bits</button>
+              <button type="button" id="btn-download-stego" class="btn btn-success btn-sm">Download Stego PNG</button>
+            </div>
+          </div>
+
+          <div class="metrics-grid">
+            <div class="metric-tile">
+              <span class="metric-label">PSNR (Quality)</span>
+              <span id="metric-psnr" class="metric-value mono">--</span>
+              <span id="metric-psnr-note" class="metric-note">&gt; 40 dB is visually lossless</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">MSE</span>
+              <span id="metric-mse" class="metric-value mono">--</span>
+              <span class="metric-note">Mean squared channel error</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">Pixels Modified</span>
+              <span id="metric-changed" class="metric-value mono">--</span>
+              <span id="metric-changed-note" class="metric-note">Max diff: ±1</span>
+            </div>
+            <div class="metric-tile">
+              <span class="metric-label">Payload Stored</span>
+              <span id="metric-payload" class="metric-value mono">--</span>
+              <span id="metric-payload-note" class="metric-note">Including STG1 header</span>
+            </div>
+          </div>
+
+          <div class="compare-grid">
+            <figure class="compare-item">
+              <figcaption>Original Cover Image</figcaption>
+              <canvas id="result-orig-canvas"></canvas>
+            </figure>
+            <figure class="compare-item">
+              <figcaption>Stego Image (Lossless PNG)</figcaption>
+              <canvas id="result-stego-canvas"></canvas>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- DECODE TAB -->
+      <section id="tab-decode" class="tab-panel" role="tabpanel">
+        <div class="grid-two">
+          <div class="card">
+            <div class="card-header">
+              <h2>1. Upload Stego Image</h2>
+            </div>
+
+            <div id="decode-dropzone" class="dropzone" tabindex="0" role="button" aria-label="Upload stego PNG image">
+              <input type="file" id="decode-image-input" accept="image/png,image/*" hidden />
+              <div class="dropzone-empty" id="decode-drop-empty">
+                <div class="drop-icon" aria-hidden="true">↓</div>
+                <p><strong>Drop a stego PNG here</strong> or click to browse</p>
+                <span>JPEG compression destroys LSB data — use the original PNG</span>
+              </div>
+              <div class="dropzone-preview hidden" id="decode-drop-preview">
+                <canvas id="decode-preview-canvas"></canvas>
+                <div class="preview-meta" id="decode-preview-meta"></div>
+              </div>
+            </div>
+
+            <div id="decode-header-info" class="header-box hidden"></div>
+
+            <div class="form-group">
+              <label for="decode-password" class="field-label">
+                Password <span class="label-note">(required only if encrypted)</span>
+              </label>
+              <div class="input-with-btn">
+                <input
+                  type="password"
+                  id="decode-password"
+                  placeholder="Enter decryption password if prompted"
+                  autocomplete="current-password"
+                />
+                <button type="button" class="btn btn-ghost btn-sm toggle-pw" data-target="decode-password">Show</button>
+              </div>
+            </div>
+
+            <div class="action-row">
+              <button type="button" id="btn-decode" class="btn btn-primary" disabled>
+                Extract Hidden Payload
+              </button>
+            </div>
+            <div id="decode-error" class="notice notice-error hidden"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-header">
+              <h2>2. Extracted Output</h2>
+              <button type="button" id="btn-copy-secret" class="btn btn-ghost btn-sm hidden">Copy Text</button>
+            </div>
+
+            <div id="decode-empty-state" class="empty-output">
+              <p>Upload an encoded PNG image and click <strong>Extract Hidden Payload</strong> to recover the hidden text or file.</p>
+            </div>
+
+            <div id="decode-text-result" class="hidden">
+              <textarea id="decoded-text" rows="10" readonly></textarea>
+              <div class="field-hint">
+                <span id="decoded-text-meta" class="mono"></span>
+              </div>
+            </div>
+
+            <div id="decode-file-result" class="file-result hidden">
+              <div class="file-result-icon" aria-hidden="true">FILE</div>
+              <div class="file-result-info">
+                <strong id="decoded-file-name">secret.bin</strong>
+                <span id="decoded-file-size" class="mono">0 B</span>
+              </div>
+              <button type="button" id="btn-download-extracted" class="btn btn-success btn-sm">Download File</button>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- INSPECTOR TAB -->
+      <section id="tab-inspector" class="tab-panel" role="tabpanel">
+        <div class="card">
+          <div class="card-header">
+            <h2>Bit-Plane &amp; Diff Heatmap Inspector</h2>
+            <div class="header-actions">
+              <label class="btn btn-ghost btn-sm file-btn">
+                Load Image
+                <input type="file" id="inspector-image-input" accept="image/*" hidden />
+              </label>
+            </div>
+          </div>
+
+          <div class="inspector-controls">
+            <div class="control-group">
+              <label class="field-label" for="inspector-bit">
+                Bit Plane: <strong id="inspector-bit-label" class="mono">Bit 0 (LSB)</strong>
+              </label>
+              <input type="range" id="inspector-bit" min="0" max="7" value="0" />
+            </div>
+
+            <div class="control-group">
+              <label class="field-label">Color Channel</label>
+              <div class="segmented" role="group" aria-label="Channel selector">
+                <button type="button" class="seg-btn active" data-channel="all">RGB</button>
+                <button type="button" class="seg-btn" data-channel="r">R</button>
+                <button type="button" class="seg-btn" data-channel="g">G</button>
+                <button type="button" class="seg-btn" data-channel="b">B</button>
+              </div>
+            </div>
+
+            <div class="control-group">
+              <label class="field-label" for="inspector-amp">
+                Diff Amplification: <strong id="inspector-amp-label" class="mono">32×</strong>
+              </label>
+              <input type="range" id="inspector-amp" min="1" max="128" value="32" />
+            </div>
+          </div>
+
+          <div id="inspector-empty" class="empty-output">
+            <p>Encode an image on the <strong>Encode</strong> tab and click <strong>Inspect Bits</strong>, or click <strong>Load Image</strong> above to examine any image's bit planes.</p>
+          </div>
+
+          <div id="inspector-views" class="compare-grid hidden">
+            <figure class="compare-item">
+              <figcaption id="inspector-left-caption">Bit Plane View</figcaption>
+              <canvas id="inspector-bitplane-canvas"></canvas>
+            </figure>
+            <figure class="compare-item" id="inspector-diff-wrapper">
+              <figcaption id="inspector-right-caption">Amplified Pixel Diff (Original vs Stego)</figcaption>
+              <canvas id="inspector-diff-canvas"></canvas>
+            </figure>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <details class="card info-drawer">
+      <summary>How LSB Image Steganography Works</summary>
+      <div class="info-content">
+        <p>
+          Each pixel stores Red, Green, and Blue intensity values from <code>0</code> to <code>255</code> (8 bits each).
+          Changing the <strong>least significant bit (LSB)</strong> alters a color value by at most <code>±1</code> — far below what the human eye can perceive.
+        </p>
+        <ul>
+          <li><strong>STG1 Packet Header (10 bytes):</strong> Magic bytes <code>STG1</code>, version, flags (encryption, text/file, bit depth), and 32-bit payload length are stored at 1 LSB/channel in pixels <code>0..26</code>.</li>
+          <li><strong>Payload Storage:</strong> Begins at pixel <code>27</code> using 1, 2, or 4 LSBs per RGB channel. Alpha is locked to <code>255</code> so PNG export stays lossless.</li>
+          <li><strong>Optional Encryption:</strong> Passwords derive a 256-bit key with <code>PBKDF2-SHA256</code> (100,000 iterations) and encrypt the payload using <code>AES-256-GCM</code> before embedding.</li>
+          <li><strong>Format Compatibility:</strong> The companion Python CLI (<code>stego_cli.py</code>) uses the exact same <code>STG1</code> packet layout.</li>
+        </ul>
+      </div>
+    </details>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script src="stego.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
