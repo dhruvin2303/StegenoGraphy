@@ -324,74 +324,381 @@
     });
   }
 
-  // Generate a crisp procedural sample cover image (640x400)
-  function generateSampleImageData() {
+  // Generate a unique procedural sample cover image (640x400) every click
+  let lastSampleSceneIdx = -1;
+
+  function makeSampleRng() {
+    let seed = (Date.now() ^ Math.floor(Math.random() * 0xffffffff)) >>> 0;
+    if (globalThis.crypto && crypto.getRandomValues) {
+      const buf = new Uint32Array(1);
+      crypto.getRandomValues(buf);
+      seed = (seed ^ buf[0]) >>> 0;
+    }
+    return () => {
+      seed = (seed * 1664525 + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  }
+
+  function pick(rand, arr) {
+    return arr[Math.floor(rand() * arr.length)];
+  }
+
+  function generateSampleImage() {
     const w = 640;
     const h = 400;
     const canvas = document.createElement("canvas");
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
+    const rand = makeSampleRng();
 
-    // Rich sky gradient
-    const sky = ctx.createLinearGradient(0, 0, w, h);
-    sky.addColorStop(0, "#0f2042");
-    sky.addColorStop(0.5, "#1b4d7a");
-    sky.addColorStop(1, "#3885a8");
-    ctx.fillStyle = sky;
-    ctx.fillRect(0, 0, w, h);
+    const scenes = [
+      {
+        slug: "mountains",
+        label: "Mountain Peaks",
+        draw() {
+          const palette = pick(rand, [
+            { sky: ["#080d18", "#23407a", "#8baad9"], disc: ["#f0f4fa", "rgba(164, 192, 232, 0.35)"], ridges: ["#243d6b", "#17294a", "#0b1426"] },
+            { sky: ["#1f1235", "#6d2f6e", "#f48c72"], disc: ["#fff2cc", "rgba(255, 168, 118, 0.4)"], ridges: ["#48234a", "#2b1530", "#140917"] },
+            { sky: ["#091a24", "#124559", "#598392"], disc: ["#f8f3d4", "rgba(195, 224, 212, 0.34)"], ridges: ["#1a3f4f", "#102833", "#07141a"] },
+            { sky: ["#161229", "#3c2a6b", "#9b72cf"], disc: ["#fceaff", "rgba(206, 159, 252, 0.36)"], ridges: ["#342354", "#211638", "#0e081a"] },
+            { sky: ["#1f130d", "#8c3b20", "#f2a65a"], disc: ["#fff5d6", "rgba(255, 204, 128, 0.45)"], ridges: ["#5c2918", "#3b180e", "#1c0b06"] },
+          ]);
+          const sky = ctx.createLinearGradient(0, 0, rand() * w, h);
+          sky.addColorStop(0, palette.sky[0]);
+          sky.addColorStop(0.52, palette.sky[1]);
+          sky.addColorStop(1, palette.sky[2]);
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
 
-    // Subtle stars
-    for (let i = 0; i < 65; i++) {
-      const sx = (i * 97) % w;
-      const sy = (i * 53) % (h * 0.52);
-      const r = (i % 3 === 0) ? 1.8 : 1.0;
-      ctx.fillStyle = `rgba(255, 255, 255, ${0.25 + (i % 5) * 0.12})`;
-      ctx.beginPath();
-      ctx.arc(sx, sy, r, 0, Math.PI * 2);
-      ctx.fill();
+          const starCount = 45 + Math.floor(rand() * 55);
+          for (let i = 0; i < starCount; i++) {
+            const sx = rand() * w;
+            const sy = rand() * h * 0.56;
+            const r = rand() > 0.8 ? 1.8 : 0.9 + rand() * 0.7;
+            ctx.fillStyle = `rgba(255, 255, 255, ${(0.25 + rand() * 0.6).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(sx, sy, r, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          const dx = 90 + rand() * (w - 180);
+          const dy = 65 + rand() * 95;
+          const glow = ctx.createRadialGradient(dx, dy, 8, dx, dy, 125);
+          glow.addColorStop(0, palette.disc[0]);
+          glow.addColorStop(0.28, palette.disc[1]);
+          glow.addColorStop(1, "rgba(0, 0, 0, 0)");
+          ctx.fillStyle = glow;
+          ctx.beginPath();
+          ctx.arc(dx, dy, 125, 0, Math.PI * 2);
+          ctx.fill();
+
+          palette.ridges.forEach((color, idx) => {
+            const base = 225 + idx * 45;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            const steps = 6 + Math.floor(rand() * 4);
+            for (let s = 0; s <= steps; s++) {
+              const px = (w / steps) * s;
+              const py = base + (rand() - 0.5) * (88 - idx * 14);
+              ctx.lineTo(px, py);
+            }
+            ctx.lineTo(w, h);
+            ctx.closePath();
+            ctx.fill();
+          });
+        },
+      },
+      {
+        slug: "aurora",
+        label: "Aurora Borealis",
+        draw() {
+          const palette = pick(rand, [
+            { sky: ["#040914", "#0a1c36"], ribbons: ["rgba(52, 211, 153, 0.34)", "rgba(56, 189, 248, 0.28)", "rgba(167, 139, 250, 0.2)"] },
+            { sky: ["#070614", "#181038"], ribbons: ["rgba(192, 132, 252, 0.32)", "rgba(45, 212, 191, 0.28)", "rgba(244, 114, 182, 0.2)"] },
+            { sky: ["#050d16", "#0d283b"], ribbons: ["rgba(110, 231, 183, 0.34)", "rgba(125, 211, 252, 0.26)", "rgba(34, 211, 238, 0.24)"] },
+          ]);
+          const sky = ctx.createLinearGradient(0, 0, 0, h);
+          sky.addColorStop(0, palette.sky[0]);
+          sky.addColorStop(1, palette.sky[1]);
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
+
+          for (let i = 0; i < 90; i++) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${(0.2 + rand() * 0.7).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(rand() * w, rand() * h * 0.65, 0.6 + rand() * 1.4, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          palette.ribbons.forEach((color, idx) => {
+            const phase = rand() * Math.PI * 2;
+            const yBase = 105 + idx * 32 + (rand() - 0.5) * 20;
+            const amp = 26 + rand() * 32;
+            const freq = 0.008 + rand() * 0.006;
+            const grad = ctx.createLinearGradient(0, yBase - 65, 0, yBase + 95);
+            grad.addColorStop(0, "rgba(0,0,0,0)");
+            grad.addColorStop(0.5, color);
+            grad.addColorStop(1, "rgba(0,0,0,0)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.moveTo(0, yBase - 55);
+            for (let x = 0; x <= w; x += 8) {
+              ctx.lineTo(x, yBase + Math.sin(x * freq + phase) * amp - 45);
+            }
+            for (let x = w; x >= 0; x -= 8) {
+              ctx.lineTo(x, yBase + Math.sin(x * freq + phase) * amp + 65);
+            }
+            ctx.closePath();
+            ctx.fill();
+          });
+
+          // Distant hills silhouette
+          ctx.fillStyle = "#060c14";
+          ctx.beginPath();
+          ctx.moveTo(0, h);
+          for (let x = 0; x <= w; x += 24) {
+            ctx.lineTo(x, 315 + Math.sin(x * 0.012 + rand() * 0.2) * 22 + (rand() - 0.5) * 14);
+          }
+          ctx.lineTo(w, h);
+          ctx.closePath();
+          ctx.fill();
+        },
+      },
+      {
+        slug: "ocean",
+        label: "Ocean Horizon",
+        draw() {
+          const palette = pick(rand, [
+            { sky: ["#162447", "#3f659d", "#dce6f5"], sea: ["#0d1e3b", "#193866", "#2c5b94"], sun: "#fff9ec" },
+            { sky: ["#2b193d", "#c8553d", "#ffd27d"], sea: ["#14142b", "#2a2b52", "#474a7a"], sun: "#fff2c6" },
+            { sky: ["#0b2545", "#134074", "#8da9c4"], sea: ["#081c2e", "#10324f", "#1e5178"], sun: "#eef6ff" },
+            { sky: ["#1c1b3a", "#5f4b8b", "#f7a8b8"], sea: ["#0f1229", "#1e2347", "#3c4175"], sun: "#fff5f7" },
+          ]);
+          const horizon = 195 + Math.floor((rand() - 0.5) * 45);
+          const sky = ctx.createLinearGradient(0, 0, 0, horizon);
+          sky.addColorStop(0, palette.sky[0]);
+          sky.addColorStop(0.62, palette.sky[1]);
+          sky.addColorStop(1, palette.sky[2]);
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, horizon);
+
+          const sunX = 120 + rand() * (w - 240);
+          const sunR = 32 + rand() * 24;
+          ctx.fillStyle = palette.sun;
+          ctx.beginPath();
+          ctx.arc(sunX, horizon - sunR * 0.25, sunR, 0, Math.PI * 2);
+          ctx.fill();
+
+          const sea = ctx.createLinearGradient(0, horizon, 0, h);
+          sea.addColorStop(0, palette.sea[2]);
+          sea.addColorStop(0.45, palette.sea[1]);
+          sea.addColorStop(1, palette.sea[0]);
+          ctx.fillStyle = sea;
+          ctx.fillRect(0, horizon, w, h - horizon);
+
+          // Shimmering water reflections
+          for (let y = horizon + 4; y < h; y += 5) {
+            const t = (y - horizon) / (h - horizon);
+            const spread = 24 + t * 110;
+            const segW = spread * (0.4 + rand() * 0.9);
+            const segX = sunX - segW / 2 + (rand() - 0.5) * spread * 0.45;
+            ctx.fillStyle = `rgba(255, 248, 232, ${(0.38 * (1 - t * 0.7) * (0.5 + rand() * 0.5)).toFixed(2)})`;
+            ctx.fillRect(segX, y, segW, 2 + rand() * 1.5);
+          }
+
+          // Subtle wave lines
+          ctx.strokeStyle = "rgba(255, 255, 255, 0.08)";
+          for (let i = 0; i < 24; i++) {
+            const wy = horizon + 10 + rand() * (h - horizon - 14);
+            const wx = rand() * w;
+            ctx.beginPath();
+            ctx.moveTo(wx, wy);
+            ctx.lineTo(wx + 25 + rand() * 75, wy);
+            ctx.stroke();
+          }
+        },
+      },
+      {
+        slug: "desert",
+        label: "Desert Dunes",
+        draw() {
+          const palette = pick(rand, [
+            { sky: ["#1a1423", "#683b58", "#f4a261"], sun: "#ffefd5", dunes: ["#c26d42", "#9e4d30", "#6e311f", "#3d1a11"] },
+            { sky: ["#101c36", "#395b8c", "#d9c2a3"], sun: "#fffaf0", dunes: ["#b5946d", "#8f6f4c", "#634b33", "#36271b"] },
+            { sky: ["#1e0f2f", "#733459", "#f28482"], sun: "#ffe8d6", dunes: ["#b56576", "#83465a", "#562c3e", "#2d1623"] },
+          ]);
+          const sky = ctx.createLinearGradient(0, 0, 0, h * 0.65);
+          sky.addColorStop(0, palette.sky[0]);
+          sky.addColorStop(0.6, palette.sky[1]);
+          sky.addColorStop(1, palette.sky[2]);
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
+
+          const sunX = 110 + rand() * (w - 220);
+          const sunY = 85 + rand() * 95;
+          const sunGlow = ctx.createRadialGradient(sunX, sunY, 10, sunX, sunY, 130);
+          sunGlow.addColorStop(0, palette.sun);
+          sunGlow.addColorStop(0.35, "rgba(255, 210, 160, 0.3)");
+          sunGlow.addColorStop(1, "rgba(0,0,0,0)");
+          ctx.fillStyle = sunGlow;
+          ctx.beginPath();
+          ctx.arc(sunX, sunY, 130, 0, Math.PI * 2);
+          ctx.fill();
+
+          palette.dunes.forEach((color, idx) => {
+            const y0 = 195 + idx * 44;
+            const c1x = w * (0.2 + rand() * 0.2);
+            const c1y = y0 - 50 + rand() * 90;
+            const c2x = w * (0.6 + rand() * 0.2);
+            const c2y = y0 - 50 + rand() * 90;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.moveTo(0, h);
+            ctx.lineTo(0, y0 + (rand() - 0.5) * 28);
+            ctx.bezierCurveTo(c1x, c1y, c2x, c2y, w, y0 + (rand() - 0.5) * 32);
+            ctx.lineTo(w, h);
+            ctx.closePath();
+            ctx.fill();
+          });
+        },
+      },
+      {
+        slug: "abstract",
+        label: "Abstract Bokeh",
+        draw() {
+          const palette = pick(rand, [
+            { bg: ["#080d18", "#23407a"], orbs: ["#8baad9", "#dce6f5", "#4c72b0", "#6ea8fe"] },
+            { bg: ["#0b1320", "#1b4332"], orbs: ["#52b788", "#95d5b2", "#2d6a4f", "#74c69d"] },
+            { bg: ["#140b24", "#462255"], orbs: ["#c77dff", "#ff9ebb", "#7b2cbf", "#a0c4ff"] },
+            { bg: ["#1b120e", "#5e3023"], orbs: ["#f4a261", "#e9c46a", "#e76f51", "#ffd6a5"] },
+            { bg: ["#071724", "#155e75"], orbs: ["#38bdf8", "#67e8f9", "#818cf8", "#e0f2fe"] },
+          ]);
+          const angle = rand() * Math.PI * 2;
+          const grad = ctx.createLinearGradient(
+            w / 2 + Math.cos(angle) * w,
+            h / 2 + Math.sin(angle) * h,
+            w / 2 - Math.cos(angle) * w,
+            h / 2 - Math.sin(angle) * h
+          );
+          grad.addColorStop(0, palette.bg[0]);
+          grad.addColorStop(1, palette.bg[1]);
+          ctx.fillStyle = grad;
+          ctx.fillRect(0, 0, w, h);
+
+          // Overlapping soft translucent circles
+          const count = 14 + Math.floor(rand() * 14);
+          for (let i = 0; i < count; i++) {
+            const ox = rand() * w;
+            const oy = rand() * h;
+            const or = 28 + rand() * 115;
+            const color = pick(rand, palette.orbs);
+            ctx.globalAlpha = 0.08 + rand() * 0.16;
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(ox, oy, or, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          // Crisp minimalist rings
+          ctx.globalAlpha = 0.28;
+          ctx.lineWidth = 1.5;
+          for (let i = 0; i < 4; i++) {
+            ctx.strokeStyle = pick(rand, palette.orbs);
+            ctx.beginPath();
+            ctx.arc(80 + rand() * (w - 160), 60 + rand() * (h - 120), 28 + rand() * 75, 0, Math.PI * 2);
+            ctx.stroke();
+          }
+          ctx.globalAlpha = 1;
+        },
+      },
+      {
+        slug: "skyline",
+        label: "Night Skyline",
+        draw() {
+          const palette = pick(rand, [
+            { sky: ["#070b18", "#1d3557", "#457b9d"], b1: "#14213d", b2: "#0b132b", win: "#ffd166" },
+            { sky: ["#120c1f", "#3d2c5e", "#b56576"], b1: "#241938", b2: "#130d1f", win: "#ffe5a5" },
+            { sky: ["#08161a", "#173c46", "#3e7c85"], b1: "#0f2930", b2: "#071418", win: "#fef08a" },
+          ]);
+          const sky = ctx.createLinearGradient(0, 0, 0, h * 0.8);
+          sky.addColorStop(0, palette.sky[0]);
+          sky.addColorStop(0.55, palette.sky[1]);
+          sky.addColorStop(1, palette.sky[2]);
+          ctx.fillStyle = sky;
+          ctx.fillRect(0, 0, w, h);
+
+          for (let i = 0; i < 55; i++) {
+            ctx.fillStyle = `rgba(255,255,255,${(0.2 + rand() * 0.65).toFixed(2)})`;
+            ctx.beginPath();
+            ctx.arc(rand() * w, rand() * h * 0.48, 0.8 + rand() * 1.1, 0, Math.PI * 2);
+            ctx.fill();
+          }
+
+          const moonX = 90 + rand() * (w - 180);
+          const moonY = 60 + rand() * 75;
+          ctx.fillStyle = "rgba(255, 248, 224, 0.9)";
+          ctx.beginPath();
+          ctx.arc(moonX, moonY, 22 + rand() * 14, 0, Math.PI * 2);
+          ctx.fill();
+
+          const drawBuildings = (color, maxH, minH, withWindows) => {
+            let bx = 0;
+            while (bx < w) {
+              const bw = 28 + Math.floor(rand() * 48);
+              const bh = minH + Math.floor(rand() * (maxH - minH));
+              ctx.fillStyle = color;
+              ctx.fillRect(bx, h - bh, bw - 3, bh);
+              if (withWindows) {
+                for (let wy = h - bh + 12; wy < h - 18; wy += 14) {
+                  for (let wx = bx + 6; wx < bx + bw - 11; wx += 10) {
+                    if (rand() > 0.58) {
+                      ctx.fillStyle = palette.win;
+                      ctx.globalAlpha = 0.35 + rand() * 0.5;
+                      ctx.fillRect(wx, wy, 4, 6);
+                    }
+                  }
+                }
+                ctx.globalAlpha = 1;
+              }
+              bx += bw;
+            }
+          };
+
+          drawBuildings(palette.b1, 235, 110, false);
+          drawBuildings(palette.b2, 185, 75, true);
+        },
+      },
+    ];
+
+    // Pick a different scene every click
+    let idx = Math.floor(rand() * scenes.length);
+    if (idx === lastSampleSceneIdx) {
+      idx = (idx + 1 + Math.floor(rand() * (scenes.length - 1))) % scenes.length;
     }
+    lastSampleSceneIdx = idx;
 
-    // Glowing moon/sun disc
-    const glow = ctx.createRadialGradient(470, 115, 10, 470, 115, 120);
-    glow.addColorStop(0, "rgba(255, 232, 163, 0.95)");
-    glow.addColorStop(0.3, "rgba(255, 184, 108, 0.35)");
-    glow.addColorStop(1, "rgba(255, 184, 108, 0)");
-    ctx.fillStyle = glow;
-    ctx.beginPath();
-    ctx.arc(470, 115, 120, 0, Math.PI * 2);
-    ctx.fill();
+    const chosen = scenes[idx];
+    chosen.draw();
 
-    // Layered mountains
-    const drawRidge = (color, points) => {
-      ctx.fillStyle = color;
-      ctx.beginPath();
-      ctx.moveTo(0, h);
-      points.forEach(([x, y]) => ctx.lineTo(x, y));
-      ctx.lineTo(w, h);
-      ctx.closePath();
-      ctx.fill();
-    };
-
-    drawRidge("#173452", [[0, 260], [110, 200], [210, 240], [340, 180], [460, 235], [560, 195], [640, 230]]);
-    drawRidge("#10253b", [[0, 300], [90, 250], [220, 290], [320, 235], [440, 285], [540, 245], [640, 280]]);
-    drawRidge("#091624", [[0, 340], [140, 305], [270, 330], [410, 295], [550, 325], [640, 305]]);
-
-    // Subtle film-like grain so image behaves like a realistic cover photo
+    // Subtle film-like grain with fresh random noise so every image behaves like a realistic photo
     const imgData = ctx.getImageData(0, 0, w, h);
-    let seed = 4219;
-    const rand = () => {
-      seed = (seed * 1664525 + 1013904223) >>> 0;
-      return seed / 4294967296;
-    };
     for (let i = 0; i < imgData.data.length; i += 4) {
-      const n = Math.floor((rand() - 0.5) * 8);
+      const n = Math.floor((rand() - 0.5) * 10);
       imgData.data[i] = Math.max(0, Math.min(255, imgData.data[i] + n));
       imgData.data[i + 1] = Math.max(0, Math.min(255, imgData.data[i + 1] + n));
       imgData.data[i + 2] = Math.max(0, Math.min(255, imgData.data[i + 2] + n));
       imgData.data[i + 3] = 255;
     }
-    return imgData;
+
+    const id = String(1000 + Math.floor(rand() * 9000));
+    return {
+      imageData: imgData,
+      label: chosen.label,
+      filename: `sample-${chosen.slug}-${id}.png`,
+    };
   }
 
   // Drag-and-drop binder
@@ -502,9 +809,9 @@
 
   // Sample image generator
   $("btn-generate-sample").addEventListener("click", () => {
-    const sample = generateSampleImageData();
-    setCoverImage(sample, "sample-night.png", false);
-    showToast("Sample 640×400 cover image generated");
+    const sample = generateSampleImage();
+    setCoverImage(sample.imageData, sample.filename, false);
+    showToast(`Sample generated: ${sample.label} (640×400)`);
   });
 
   // Secret file dropzone
