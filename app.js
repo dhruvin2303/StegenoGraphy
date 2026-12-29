@@ -816,10 +816,10 @@
   function applyTextMethodUI() {
     const isEmoji = textMethod === "emoji";
     $("txt-secret-mode-note").textContent = isEmoji
-      ? "(converted into 50 different emojis)"
+      ? "(converted into 20–30 random unique emojis)"
       : "(hidden in a fresh random 15-word message)";
     $("txt-secret").placeholder = isEmoji
-      ? "Type any secret message — it will become a fresh line of 50 different emojis every time..."
+      ? "Type any secret message — it will become a fresh line of 20–30 unique emojis every time..."
       : "Type your secret message — it will be hidden inside a brand-new random 15-word sentence every time...";
     $("btn-txt-encode").textContent = isEmoji ? "Convert Into Emojis" : "Convert Into Random Words";
     $("btn-txt-reveal").classList.toggle("hidden", isEmoji);
@@ -932,7 +932,7 @@
             `${res.emojiCount} unique emojis · Hidden: ${res.hiddenCharCount} invisible chars · ` +
             `${res.isEncrypted ? "AES-256-GCM" : "Unencrypted"}`;
           $("txt-encode-result").classList.remove("hidden");
-          showToast("Converted into 50 unique emojis!");
+          showToast(`Converted into ${res.emojiCount} unique emojis!`);
         } else {
           const res = await TextEngine.encodeInRandomText(
             $("txt-secret").value,
@@ -967,7 +967,7 @@
         lastStegoText,
         $("btn-txt-copy"),
         textMethod === "emoji"
-          ? "50-emoji message copied (hidden secret included)!"
+          ? "Emoji message copied (hidden secret included)!"
           : "15-word message copied (hidden secret included)!"
       );
     });

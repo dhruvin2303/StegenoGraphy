@@ -3,6 +3,5 @@ __pycache__
 *.pyc
 stego_cli.py
 requirements.txt
-GIT_PUSH_FIX.md
 README.md
 .DS_Store

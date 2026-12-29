@@ -355,7 +355,14 @@
     };
   }
 
-  function generateUniqueEmojis(count = 50) {
+  const EMOJI_MIN_COUNT = 20;
+  const EMOJI_MAX_COUNT = 30;
+
+  function randomEmojiCount() {
+    return EMOJI_MIN_COUNT + randomIndex(EMOJI_MAX_COUNT - EMOJI_MIN_COUNT + 1);
+  }
+
+  function generateUniqueEmojis(count = randomEmojiCount()) {
     // Fisher-Yates shuffle a copy of the 256-emoji pool using crypto RNG
     // Guaranteeing `count` strictly unique emojis every single time
     const pool = EMOJI_ALPHABET_256.slice();
@@ -370,7 +377,7 @@
 
   let lastEmojiLine = "";
 
-  function generateRandomEmojiLine(count = 50) {
+  function generateRandomEmojiLine(count = randomEmojiCount()) {
     let line = "";
     for (let attempt = 0; attempt < 5; attempt++) {
       const emojis = generateUniqueEmojis(count);
@@ -389,10 +396,10 @@
       throw new Error("Please enter a secret message to convert into emojis.");
     }
 
-    // Generate exactly 50 strictly unique colorful emojis (fresh every call)
+    // Generate a random length (20–30) of strictly unique colorful emojis (fresh every call)
     // and embed the TSG1 packet (supports any message length & AES-256-GCM!)
     // invisibly inside the single-line emoji string.
-    const { emojis, line } = generateRandomEmojiLine(50);
+    const { emojis, line } = generateRandomEmojiLine(randomEmojiCount());
     const res = await encodeText(line, secretText, password);
 
     return {
