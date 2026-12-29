@@ -95,7 +95,53 @@
   }
 
   // Mode Switcher (Image vs Text) & Sub-tabs
+  const TAB_ORDER = ["encode", "decode", "inspector"];
   let lastImageTab = "encode";
+  const imageTabsEl = $("image-tabs");
+  const tabIndicatorEl = imageTabsEl ? imageTabsEl.querySelector(".tab-indicator") : null;
+
+  function updateTabIndicator(skipTransition = false) {
+    if (!imageTabsEl || !tabIndicatorEl || imageTabsEl.classList.contains("hidden")) return;
+    const activeBtn = imageTabsEl.querySelector(".tab-btn.active");
+    if (!activeBtn) return;
+
+    const { offsetLeft, offsetTop, offsetWidth, offsetHeight } = activeBtn;
+    if (offsetWidth === 0) return;
+
+    if (skipTransition) {
+      tabIndicatorEl.classList.add("no-transition");
+    }
+    tabIndicatorEl.style.width = `${offsetWidth}px`;
+    tabIndicatorEl.style.height = `${offsetHeight}px`;
+    tabIndicatorEl.style.transform = `translate3d(${offsetLeft}px, ${offsetTop}px, 0)`;
+    imageTabsEl.classList.add("has-indicator");
+
+    if (skipTransition) {
+      // Force reflow before re-enabling transitions so next click animates smoothly
+      void tabIndicatorEl.offsetWidth;
+      tabIndicatorEl.classList.remove("no-transition");
+    }
+  }
+
+  const TAB_ANIM_CLASSES = [
+    "is-leaving",
+    "slide-in-right",
+    "slide-in-left",
+    "slide-out-left",
+    "slide-out-right",
+  ];
+  const prefersReducedMotion = window.matchMedia
+    ? window.matchMedia("(prefers-reduced-motion: reduce)")
+    : { matches: false };
+  let tabCleanupTimer = null;
+
+  function clearTabAnimations() {
+    clearTimeout(tabCleanupTimer);
+    tabCleanupTimer = null;
+    document.querySelectorAll(".tab-panel").forEach((panel) => {
+      panel.classList.remove(...TAB_ANIM_CLASSES);
+    });
+  }
 
   function switchMode(mode) {
     const isText = mode === "text";
@@ -104,40 +150,88 @@
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", String(active));
     });
-    const imageTabs = $("image-tabs");
-    if (imageTabs) imageTabs.classList.toggle("hidden", isText);
+    if (imageTabsEl) imageTabsEl.classList.toggle("hidden", isText);
 
     if (isText) {
+      clearTabAnimations();
       document.querySelectorAll(".tab-panel").forEach((panel) => {
         panel.classList.toggle("active", panel.id === "tab-text");
       });
     } else {
-      switchTab(lastImageTab);
+      switchTab(lastImageTab, { skipSlide: true });
     }
   }
 
-  function switchTab(tabName) {
+  function switchTab(tabName, options = {}) {
     if (tabName === "text") {
       switchMode("text");
       return;
     }
+    const prevTab = lastImageTab;
+    const wasHidden = imageTabsEl ? imageTabsEl.classList.contains("hidden") : false;
     lastImageTab = tabName;
+
     document.querySelectorAll(".mode-btn").forEach((btn) => {
       const active = btn.dataset.mode === "image";
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-pressed", String(active));
     });
-    const imageTabs = $("image-tabs");
-    if (imageTabs) imageTabs.classList.remove("hidden");
+    if (imageTabsEl) imageTabsEl.classList.remove("hidden");
 
     document.querySelectorAll(".tab-btn").forEach((btn) => {
       const active = btn.dataset.tab === tabName;
       btn.classList.toggle("active", active);
       btn.setAttribute("aria-selected", String(active));
     });
-    document.querySelectorAll(".tab-panel").forEach((panel) => {
-      panel.classList.toggle("active", panel.id === `tab-${tabName}`);
-    });
+
+    const prevIndex = TAB_ORDER.indexOf(prevTab);
+    const nextIndex = TAB_ORDER.indexOf(tabName);
+    const shouldSlide =
+      !options.skipSlide &&
+      !wasHidden &&
+      !prefersReducedMotion.matches &&
+      prevIndex !== -1 &&
+      nextIndex !== -1 &&
+      prevIndex !== nextIndex;
+
+    const outgoingPanel = shouldSlide ? $(`tab-${prevTab}`) : null;
+    const incomingPanel = $(`tab-${tabName}`);
+
+    clearTabAnimations();
+
+    if (shouldSlide && outgoingPanel && incomingPanel) {
+      const movingForward = nextIndex > prevIndex;
+      const inClass = movingForward ? "slide-in-right" : "slide-in-left";
+      const outClass = movingForward ? "slide-out-left" : "slide-out-right";
+
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        if (panel === incomingPanel) {
+          panel.classList.add("active");
+        } else if (panel === outgoingPanel) {
+          panel.classList.remove("active");
+          panel.classList.add("is-leaving");
+        } else {
+          panel.classList.remove("active");
+        }
+      });
+
+      // Restart both animations in sync for a smooth cross-slide
+      void incomingPanel.offsetWidth;
+      outgoingPanel.classList.add(outClass);
+      incomingPanel.classList.add(inClass);
+
+      tabCleanupTimer = setTimeout(() => {
+        outgoingPanel.classList.remove("is-leaving", outClass);
+        incomingPanel.classList.remove(inClass);
+        tabCleanupTimer = null;
+      }, 480);
+    } else {
+      document.querySelectorAll(".tab-panel").forEach((panel) => {
+        panel.classList.toggle("active", panel.id === `tab-${tabName}`);
+      });
+    }
+
+    updateTabIndicator(wasHidden || options.skipSlide);
   }
 
   document.querySelectorAll(".mode-btn").forEach((btn) => {
@@ -147,6 +241,13 @@
   document.querySelectorAll(".tab-btn").forEach((btn) => {
     btn.addEventListener("click", () => switchTab(btn.dataset.tab));
   });
+
+  // Position sliding tab indicator on load, font load, and resize
+  requestAnimationFrame(() => updateTabIndicator(true));
+  if (document.fonts && document.fonts.ready) {
+    document.fonts.ready.then(() => updateTabIndicator(true));
+  }
+  window.addEventListener("resize", () => updateTabIndicator(true));
 
   // Password visibility toggles
   document.querySelectorAll(".toggle-pw").forEach((btn) => {
