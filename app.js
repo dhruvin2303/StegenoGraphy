@@ -880,8 +880,8 @@
         !Number.isFinite(metrics.psnr) || metrics.psnr >= 45
           ? "Virtually indistinguishable"
           : metrics.psnr >= 35
-          ? "Very high visual quality"
-          : "Noticeable at close zoom";
+            ? "Very high visual quality"
+            : "Noticeable at close zoom";
       $("metric-mse").textContent = metrics.mse.toFixed(4);
       $("metric-changed").textContent = `${metrics.changedPixelsPct.toFixed(2)}%`;
       $("metric-changed-note").textContent =
