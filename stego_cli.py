@@ -23,7 +23,6 @@ import struct
 import sys
 from pathlib import Path
 from typing import Tuple
-
 from PIL import Image
 
 MAGIC = b"STG1"
@@ -285,4 +284,6 @@ def main() -> None:
 
 if __name__ == "__main__":
     main()
+
+
 

@@ -1496,6 +1496,17 @@ code {
   flex-shrink: 0;
 }
 
+.status-dev {
+  font-size: 0.82rem;
+  color: var(--text-muted);
+  letter-spacing: 0.01em;
+}
+
+.status-dev strong {
+  color: var(--text);
+  font-weight: 600;
+}
+
 .status-right {
   font-size: 0.76rem;
   font-weight: 600;
