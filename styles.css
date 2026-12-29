@@ -1,29 +1,29 @@
 :root {
-  --bg-deep: #080d18;
-  --bg-mid: #172748;
-  --bg-glow: #23407a;
-  --surface: rgba(23, 38, 69, 0.46);
-  --surface-strong: rgba(35, 64, 122, 0.56);
-  --surface-subtle: rgba(8, 13, 24, 0.46);
-  --surface-hover: rgba(233, 239, 247, 0.07);
-  --border: rgba(233, 239, 247, 0.14);
-  --border-strong: rgba(139, 170, 217, 0.36);
-  --border-glow: rgba(139, 170, 217, 0.5);
-  --text: #f0f4fa;
-  --text-muted: #b0c2de;
-  --text-dim: #7c93b8;
-  --accent: #8baad9;
-  --accent-light: #a4c0e8;
-  --accent-bright: #dce6f5;
-  --accent-hover: #7396cc;
-  --accent-soft: rgba(139, 170, 217, 0.14);
-  --accent-border: rgba(139, 170, 217, 0.34);
-  --cta-start: #8baad9;
-  --cta-end: #8baad9;
+  --bg-deep: #050811;
+  --bg-mid: #0e182d;
+  --bg-glow: #1a305c;
+  --surface: rgba(13, 22, 40, 0.68);
+  --surface-strong: rgba(20, 34, 62, 0.78);
+  --surface-subtle: rgba(6, 10, 20, 0.62);
+  --surface-hover: rgba(210, 224, 244, 0.06);
+  --border: rgba(200, 216, 240, 0.11);
+  --border-strong: rgba(139, 170, 217, 0.28);
+  --border-glow: rgba(110, 146, 199, 0.44);
+  --text: #e8eef7;
+  --text-muted: #9eb1cf;
+  --text-dim: #687fa6;
+  --accent: #6e92c7;
+  --accent-light: #8baad9;
+  --accent-bright: #d0ddf0;
+  --accent-hover: #5b7eb5;
+  --accent-soft: rgba(110, 146, 199, 0.14);
+  --accent-border: rgba(139, 170, 217, 0.3);
+  --cta-start: #6e92c7;
+  --cta-end: #6e92c7;
   --cta-glow: transparent;
-  --success: #86e0c7;
-  --success-bg: rgba(134, 224, 199, 0.12);
-  --success-border: rgba(134, 224, 199, 0.3);
+  --success: #79d4bc;
+  --success-bg: rgba(121, 212, 188, 0.11);
+  --success-border: rgba(121, 212, 188, 0.26);
   --warn: #fcd34d;
   --warn-bg: rgba(245, 158, 11, 0.1);
   --warn-border: rgba(251, 191, 36, 0.26);
@@ -81,9 +81,9 @@ body {
   position: relative;
   overflow-x: hidden;
   background:
-    radial-gradient(ellipse 58% 48% at 96% 24%, rgba(164, 192, 232, 0.42) 0%, rgba(102, 139, 199, 0.2) 38%, transparent 72%),
-    radial-gradient(ellipse 68% 54% at 12% 10%, rgba(35, 64, 122, 0.72) 0%, rgba(23, 38, 69, 0.28) 52%, transparent 78%),
-    linear-gradient(175deg, #1b315e 0%, #23407a 28%, #16284d 62%, #080d18 100%);
+    radial-gradient(ellipse 56% 46% at 96% 24%, rgba(110, 146, 199, 0.2) 0%, rgba(35, 64, 122, 0.14) 40%, transparent 72%),
+    radial-gradient(ellipse 68% 54% at 12% 8%, rgba(35, 64, 122, 0.42) 0%, rgba(14, 24, 45, 0.22) 52%, transparent 78%),
+    linear-gradient(175deg, #122142 0%, #172a52 24%, #0d172d 58%, #050811 100%);
   background-attachment: fixed;
 }
 
