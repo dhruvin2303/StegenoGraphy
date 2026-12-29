@@ -13,7 +13,7 @@
     href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap"
     rel="stylesheet"
   />
-  <link rel="stylesheet" href="styles.css?v=20" />
+  <link rel="stylesheet" href="styles.css?v=21" />
 </head>
 
 <body>
@@ -201,7 +201,6 @@
             <div class="header-actions">
               <button type="button" id="btn-send-to-decode" class="btn btn-ghost btn-sm">Test in Decode</button>
               <button type="button" id="btn-send-to-inspector" class="btn btn-ghost btn-sm">Inspect Bits</button>
-              <button type="button" id="btn-download-stego" class="btn btn-success btn-sm">Download Stego PNG</button>
             </div>
           </div>
 
@@ -236,6 +235,9 @@
             <figure class="compare-item">
               <figcaption>Stego Image (Lossless PNG)</figcaption>
               <canvas id="result-stego-canvas"></canvas>
+              <button type="button" id="btn-download-stego" class="btn btn-success compare-download-btn">
+                Download Stego PNG
+              </button>
             </figure>
           </div>
         </div>
